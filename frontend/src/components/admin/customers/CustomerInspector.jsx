@@ -98,7 +98,7 @@ export default function CustomerInspector({
   return (
     <div className="flex h-full min-h-[650px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
 
-      {/* INSPECTOR HEADER */}
+
       <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/50 px-4 py-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -129,10 +129,10 @@ export default function CustomerInspector({
         </div>
       </div>
 
-      {/* INSPECTOR CONTENT */}
+
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
 
-        {/* CUSTOMER PROFILE */}
+
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <div className="flex items-start gap-3">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-orange-500 bg-[#10243b] text-sm font-extrabold text-white">
@@ -155,9 +155,8 @@ export default function CustomerInspector({
 
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded px-2 py-1 text-[9px] font-extrabold ${
-                    tierColor[customer.tier] || tierColor.Standard
-                  }`}
+                  className={`rounded px-2 py-1 text-[9px] font-extrabold ${tierColor[customer.tier] || tierColor.Standard
+                    }`}
                 >
                   {customer.tier.toUpperCase()} CLUB
                 </span>
@@ -193,7 +192,7 @@ export default function CustomerInspector({
           </div>
         </div>
 
-        {/* CUSTOMER STATISTICS */}
+
         <div className="grid grid-cols-2 gap-2">
           {accountStats.map((stat) => {
             const Icon = stat.icon;
@@ -221,7 +220,7 @@ export default function CustomerInspector({
           })}
         </div>
 
-        {/* REGISTERED VEHICLES */}
+
         <section>
           <div className="mb-2 flex items-center justify-between gap-2">
             <h4 className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
@@ -260,11 +259,10 @@ export default function CustomerInspector({
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${
-                        vehicle.status === "Healthy"
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-amber-100 text-amber-700"
-                      }`}
+                      className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${vehicle.status === "Healthy"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-amber-100 text-amber-700"
+                        }`}
                     >
                       {vehicle.status || "Unknown"}
                     </span>
@@ -290,7 +288,7 @@ export default function CustomerInspector({
           </div>
         </section>
 
-        {/* CUSTOMER ACTIONS */}
+
         <section className="space-y-2">
           <button
             onClick={() => onCreateBooking(customer)}
@@ -319,7 +317,7 @@ export default function CustomerInspector({
           </div>
         </section>
 
-        {/* RECENT SERVICE HISTORY */}
+
         <section>
           <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-600">
             Recent Service History

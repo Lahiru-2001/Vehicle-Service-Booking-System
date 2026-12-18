@@ -28,17 +28,17 @@ export default function CustomerModal({
     setForm(
       customer
         ? {
-            ...emptyForm,
-            ...customer,
-            firstName:
-              customer.firstName ||
-              customer.fullName?.split(" ")[0] ||
-              "",
-            lastName:
-              customer.lastName ||
-              customer.fullName?.split(" ").slice(1).join(" ") ||
-              "",
-          }
+          ...emptyForm,
+          ...customer,
+          firstName:
+            customer.firstName ||
+            customer.fullName?.split(" ")[0] ||
+            "",
+          lastName:
+            customer.lastName ||
+            customer.fullName?.split(" ").slice(1).join(" ") ||
+            "",
+        }
         : emptyForm
     );
 

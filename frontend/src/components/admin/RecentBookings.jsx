@@ -51,8 +51,6 @@ export default function RecentBookings() {
       action === "approve" ? "IN-PROGRESS" : "REJECTED";
 
     try {
-      // Connect this endpoint to your backend booking routes.
-      // The dashboard updates locally if the API is not yet configured.
       await api.patch(`/bookings/${id}/status`, {
         status: newStatus,
       });
@@ -71,7 +69,6 @@ export default function RecentBookings() {
           : `Booking ${id} rejected.`
       );
     } catch (error) {
-      // Demo fallback: useful before connecting the backend.
       if (!error.response) {
         setRows((previous) =>
           previous.map((booking) =>
@@ -124,11 +121,10 @@ export default function RecentBookings() {
             <button
               key={item}
               onClick={() => setFilter(item)}
-              className={`rounded-md border px-2.5 py-1.5 text-[9px] font-semibold transition ${
-                filter === item
-                  ? "border-slate-300 bg-slate-50 text-[#172c43]"
-                  : "border-transparent text-slate-500 hover:bg-slate-50"
-              }`}
+              className={`rounded-md border px-2.5 py-1.5 text-[9px] font-semibold transition ${filter === item
+                ? "border-slate-300 bg-slate-50 text-[#172c43]"
+                : "border-transparent text-slate-500 hover:bg-slate-50"
+                }`}
             >
               {item}
               {item === "Pending Approval" &&
@@ -241,10 +237,9 @@ export default function RecentBookings() {
 
                 <td className="px-3 py-4">
                   <span
-                    className={`whitespace-nowrap rounded-full border px-2 py-1 text-[8px] font-bold ${
-                      statusStyles[booking.status] ||
+                    className={`whitespace-nowrap rounded-full border px-2 py-1 text-[8px] font-bold ${statusStyles[booking.status] ||
                       "border-slate-200 bg-slate-50 text-slate-600"
-                    }`}
+                      }`}
                   >
                     {booking.status}
                   </span>
@@ -352,11 +347,10 @@ export default function RecentBookings() {
               onClick={() =>
                 setMessage(`Page ${page} requires backend pagination.`)
               }
-              className={`rounded border px-2.5 py-1 text-[9px] ${
-                page === 1
-                  ? "border-[#102b43] bg-[#102b43] text-white"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
+              className={`rounded border px-2.5 py-1 text-[9px] ${page === 1
+                ? "border-[#102b43] bg-[#102b43] text-white"
+                : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
             >
               {page}
             </button>

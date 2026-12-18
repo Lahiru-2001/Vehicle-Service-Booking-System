@@ -26,11 +26,10 @@ export default function MyVehicles({ vehicles }) {
         {vehicles.map((vehicle) => (
           <article
             key={vehicle.id}
-            className={`rounded-[10px] border p-3 ${
-              vehicle.statusType === "service"
-                ? "border-[#bfd9ff] bg-[#f5f8ff]"
-                : "border-[#dfe3e9] bg-white"
-            }`}
+            className={`rounded-[10px] border p-3 ${vehicle.statusType === "service"
+              ? "border-[#bfd9ff] bg-[#f5f8ff]"
+              : "border-[#dfe3e9] bg-white"
+              }`}
           >
             <div className="flex items-start gap-2.5">
               <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-[#e0e5ed] bg-white text-[12px] font-extrabold text-[#334155]">
@@ -48,11 +47,10 @@ export default function MyVehicles({ vehicles }) {
               </div>
 
               <span
-                className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${
-                  vehicle.statusType === "service"
-                    ? "bg-[#ed6a00]"
-                    : "bg-emerald-500"
-                }`}
+                className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${vehicle.statusType === "service"
+                  ? "bg-[#ed6a00]"
+                  : "bg-emerald-500"
+                  }`}
               />
             </div>
 

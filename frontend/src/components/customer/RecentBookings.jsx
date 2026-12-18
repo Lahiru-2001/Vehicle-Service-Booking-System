@@ -29,9 +29,8 @@ function StatusBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${
-        styles[status] || "border-slate-200 bg-slate-50 text-slate-600"
-      }`}
+      className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${styles[status] || "border-slate-200 bg-slate-50 text-slate-600"
+        }`}
     >
       {status}
     </span>

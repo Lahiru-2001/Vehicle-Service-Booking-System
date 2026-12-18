@@ -14,7 +14,7 @@ export default function WorkshopChart() {
 
   const average = Math.round(
     workshopHours.reduce((sum, item) => sum + item.completed, 0) /
-      workshopHours.length
+    workshopHours.length
   );
 
   return (
@@ -40,11 +40,10 @@ export default function WorkshopChart() {
           <button
             key={item}
             onClick={() => setPeriod(item)}
-            className={`rounded-md px-2.5 py-1 text-[9px] font-semibold transition ${
-              period === item
-                ? "bg-[#eaf1ff] text-[#24518b]"
-                : "text-slate-500 hover:bg-slate-100"
-            }`}
+            className={`rounded-md px-2.5 py-1 text-[9px] font-semibold transition ${period === item
+              ? "bg-[#eaf1ff] text-[#24518b]"
+              : "text-slate-500 hover:bg-slate-100"
+              }`}
           >
             {item}
           </button>
@@ -66,11 +65,10 @@ export default function WorkshopChart() {
 
               <div className="flex h-[125px] w-full items-end justify-center gap-1">
                 <div
-                  className={`w-[35%] max-w-[13px] rounded-t-sm ${
-                    index === 3 || index === 6
-                      ? "bg-orange-200"
-                      : "bg-slate-200"
-                  }`}
+                  className={`w-[35%] max-w-[13px] rounded-t-sm ${index === 3 || index === 6
+                    ? "bg-orange-200"
+                    : "bg-slate-200"
+                    }`}
                   style={{
                     height: `${item.scheduled}%`,
                   }}
@@ -78,11 +76,10 @@ export default function WorkshopChart() {
                 />
 
                 <div
-                  className={`w-[35%] max-w-[13px] rounded-t-sm ${
-                    index === 3 || index === 6
-                      ? "bg-orange-500"
-                      : "bg-[#19466c]"
-                  }`}
+                  className={`w-[35%] max-w-[13px] rounded-t-sm ${index === 3 || index === 6
+                    ? "bg-orange-500"
+                    : "bg-[#19466c]"
+                    }`}
                   style={{
                     height: `${item.completed}%`,
                   }}

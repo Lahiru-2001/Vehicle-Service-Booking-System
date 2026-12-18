@@ -34,11 +34,6 @@ const navigation = [
     path: "/admin/customers",
     icon: Users,
   },
-  {
-    name: "Settings",
-    path: "/admin/settings",
-    icon: Settings,
-  },
 ];
 
 export default function AdminSidebar() {
@@ -74,9 +69,8 @@ export default function AdminSidebar() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col bg-[#0b2035] text-white transition-transform duration-300 lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col bg-[#0b2035] text-white transition-transform duration-300 lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
       >
         {/* BRAND */}
         <div className="flex h-[70px] items-center justify-between border-b border-white/10 px-5">
@@ -119,10 +113,9 @@ export default function AdminSidebar() {
                 end
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-md px-3 py-2.5 text-[12px] font-medium transition ${
-                    isActive
-                      ? "bg-[#164568] text-white"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  `flex items-center gap-3 rounded-md px-3 py-2.5 text-[12px] font-medium transition ${isActive
+                    ? "bg-[#164568] text-white"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
                   }`
                 }
               >

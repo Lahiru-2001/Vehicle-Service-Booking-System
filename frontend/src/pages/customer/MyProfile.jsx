@@ -1,100 +1,58 @@
+
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import {
   UserRound,
   Mail,
   Phone,
   MapPin,
-  CalendarDays,
   ShieldCheck,
-  Tag,
-  Radio,
   CarFront,
   Pencil,
   Plus,
-  CheckCircle2,
-  BatteryCharging,
-  Gauge,
-  Wrench,
-  Clock,
-  X,
   Save,
+  X,
   LoaderCircle,
-  AlertCircle,
-  ClipboardList,
-  RotateCcw,
+  Gauge,
+  CalendarDays,
+  Fuel,
+  Wrench,
+  RefreshCw,
 } from "lucide-react";
 
 import api from "../../api/client";
 
-const initialProfile = {
-  firstName: "Kasun",
-  lastName: "Rathnayake",
-  email: "kasun.r@example.com",
-  phone: "+94-752369845",
-  address: "Dankotuwa, Sri Lanka",
-  license: "076582963",
-  memberSince: "March 2023",
+const profileDefaults = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  residentialAddress: "",
+  drivingLicenseNumber: "",
+  customerId: "",
+  createdAt: "",
 };
 
-const initialVehicles = [
-  {
-    id: "vehicle-1",
-    make: "BMW",
-    model: "X3 M-Sport",
-    year: "2021",
-    plate: "WP CBG-4892",
-    vin: "WBA53DP09M488402",
-    odometer: "42150",
-    fuel: "Gasoline Turbo (xDrive)",
-    driver: "Kasun Rathnayake",
-    notes:
-      "Prefers Motul 5W-40 full synthetic, OEM brake pads only, ceramic coated windshield.",
-    insurance: "Sri Lanka Insurance",
-    insurancePhone: "45263-8596",
-    condition: "Good Standing",
-    primary: true,
-    metricLabel: "Oil Life",
-    metricValue: "84% Capacity",
-    metricNote: "Motul 5W-40 synth",
-    serviceLabel: "Next Service Due",
-    serviceValue: "Oct 25, 2025",
-    serviceNote: "or at 45,000 km",
-    battery: "Battery 12.8V (Normal)",
-    tires: "Tires 34 PSI (Calibrated)",
-    history: 8,
-  },
-  {
-    id: "vehicle-2",
-    make: "Toyota",
-    model: "RAV4 Prime",
-    year: "2023",
-    plate: "WP CAD-1205",
-    vin: "4T1C11AK8P00010492",
-    odometer: "18200",
-    fuel: "Plug-in Hybrid",
-    driver: "Kasun Rathnayake",
-    notes: "",
-    insurance: "",
-    insurancePhone: "",
-    condition: "Service Pending (14 Days)",
-    primary: false,
-    metricLabel: "Hybrid Battery",
-    metricValue: "97% SOH",
-    metricNote: "Optimal condition",
-    serviceLabel: "Annual Inspection",
-    serviceValue: "Due in 14 days",
-    serviceNote: "Booking recommended",
-    battery: "Hybrid battery healthy",
-    tires: "Tires calibrated",
-    history: 4,
-  },
-];
+const vehicleDefaults = {
+  registrationNumber: "",
+  make: "",
+  model: "",
+  manufacturingYear: "",
+  vin: "",
+  currentOdometer: "",
+  drivetrain: "",
+  fuelType: "",
+  primaryDriver: "",
+  serviceNotes: "",
+  insuranceProvider: "",
+  insuranceRoadsideContact: "",
+};
 
 const inputClass =
-  "mt-1.5 w-full rounded-lg border border-slate-300 bg-[#f7f8fd] px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
+  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
 
-const labelClass = "block text-xs font-semibold text-slate-700";
+const labelClass =
+  "block text-xs font-semibold text-slate-700";
 
 function Field({
   label,
@@ -103,67 +61,85 @@ function Field({
   onChange,
   placeholder,
   type = "text",
-  required = false,
-  className = "",
+  required = true,
+  readOnly = false,
+  min,
+  max,
 }) {
   return (
-    <label className={`block ${className}`}>
+    <label className="block">
       <span className={labelClass}>{label}</span>
+
       <input
-        className={inputClass}
+        className={`${inputClass} ${readOnly ? "cursor-not-allowed bg-slate-100" : ""
+          }`}
         name={name}
         type={type}
         value={value ?? ""}
         onChange={onChange}
         placeholder={placeholder}
         required={required}
+        readOnly={readOnly}
+        min={min}
+        max={max}
       />
     </label>
   );
 }
 
-function Modal({ title, subtitle, onClose, children, wide = false }) {
-  useEffect(() => {
-    const handleEscape = (event) => {
-      if (event.key === "Escape") onClose();
-    };
+function SectionHeader({ icon: Icon, title, description }) {
+  return (
+    <div className="mb-5 flex items-start gap-3">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+        <Icon size={20} />
+      </div>
 
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [onClose]);
+      <div>
+        <h2 className="text-base font-bold text-[#102338]">
+          {title}
+        </h2>
+        <p className="mt-1 text-xs text-slate-500">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
 
+function Modal({ title, subtitle, onClose, children }) {
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3 backdrop-blur-[2px] sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
       }}
     >
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className={`my-auto w-full ${
-          wide ? "max-w-3xl" : "max-w-xl"
-        } overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl`}
+        className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-[#0c2034] px-5 py-4 text-white sm:px-6">
+        <div className="flex items-start justify-between gap-4 bg-[#102338] px-5 py-4 text-white sm:px-6">
           <div>
             <h2 className="text-lg font-bold">{title}</h2>
-            <p className="mt-1 text-xs text-slate-300">{subtitle}</p>
+            <p className="mt-1 text-xs text-slate-300">
+              {subtitle}
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
-            className="rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white"
+            aria-label="Close"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="max-h-[78vh] overflow-y-auto p-5 sm:p-6">
+        <div className="max-h-[80vh] overflow-y-auto p-5 sm:p-6">
           {children}
         </div>
       </section>
@@ -171,95 +147,62 @@ function Modal({ title, subtitle, onClose, children, wide = false }) {
   );
 }
 
-function StatusBadge({ children, warning = false }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
-        warning
-          ? "border-amber-200 bg-amber-50 text-amber-800"
-          : "border-emerald-200 bg-emerald-50 text-emerald-700"
-      }`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          warning ? "bg-amber-500" : "bg-emerald-500"
-        }`}
-      />
-      {children}
-    </span>
-  );
-}
-
-function SummaryTile({ icon: Icon, title, value, note, orange = false }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-[#eef3ff] p-3 sm:p-4">
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white ${
-          orange ? "text-orange-500" : "text-[#102338]"
-        }`}
-      >
-        <Icon size={20} />
-      </div>
-
-      <div className="min-w-0">
-        <p className="text-[11px] text-slate-500">{title}</p>
-        <p className="text-sm font-bold text-[#102338]">{value}</p>
-        {note && <p className="mt-0.5 text-[10px] text-slate-500">{note}</p>}
-      </div>
-    </div>
-  );
-}
-
-function MetricTile({ title, value, note, warning = false }) {
-  return (
-    <div className="min-w-0 rounded-lg bg-[#eef3ff] p-3">
-      <p className="text-[11px] text-slate-600">{title}</p>
-      <p
-        className={`mt-0.5 text-sm font-bold ${
-          warning ? "text-amber-700" : "text-[#102338]"
-        }`}
-      >
-        {value}
-      </p>
-      <p
-        className={`mt-1 text-[10px] ${
-          warning ? "text-amber-700" : "text-slate-500"
-        }`}
-      >
-        {note}
-      </p>
-    </div>
-  );
-}
-
 function VehicleForm({
   initialData,
-  onCancel,
-  onSave,
   saving,
   editing,
+  onCancel,
+  onSave,
 }) {
   const [form, setForm] = useState(() => ({
-    make: initialData?.make ?? "",
-    model: initialData?.model ?? "",
-    year: initialData?.year ?? "",
-    plate: initialData?.plate ?? "",
-    vin: initialData?.vin ?? "",
-    odometer: initialData?.odometer ?? "",
-    fuel: initialData?.fuel ?? "",
-    driver: initialData?.driver ?? "",
-    notes: initialData?.notes ?? "",
-    insurance: initialData?.insurance ?? "",
-    insurancePhone: initialData?.insurancePhone ?? "",
+    ...vehicleDefaults,
+    ...initialData,
+    manufacturingYear: String(
+      initialData?.manufacturingYear ?? "",
+    ),
+    currentOdometer: String(
+      initialData?.currentOdometer ?? "",
+    ),
   }));
 
   const update = (event) => {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
   };
 
   const submit = (event) => {
     event.preventDefault();
+
+    const missing = Object.entries(form).find(
+      ([, value]) => String(value ?? "").trim() === "",
+    );
+
+    if (missing) {
+      toast.error("Please complete all vehicle fields.");
+      return;
+    }
+
+    const year = Number(form.manufacturingYear);
+    const odometer = Number(form.currentOdometer);
+
+    if (
+      !Number.isInteger(year) ||
+      year < 1900 ||
+      year > 2100
+    ) {
+      toast.error("Please enter a valid manufacturing year.");
+      return;
+    }
+
+    if (!Number.isFinite(odometer) || odometer < 0) {
+      toast.error("Please enter a valid odometer reading.");
+      return;
+    }
+
     onSave(form);
   };
 
@@ -267,12 +210,19 @@ function VehicleForm({
     <form onSubmit={submit} className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
+          label="Registration Number / License Plate"
+          name="registrationNumber"
+          value={form.registrationNumber}
+          onChange={update}
+          placeholder="WP ABC-1234"
+        />
+
+        <Field
           label="Vehicle Make"
           name="make"
           value={form.make}
           onChange={update}
-          placeholder="e.g. BMW"
-          required
+          placeholder="e.g. Toyota"
         />
 
         <Field
@@ -280,27 +230,18 @@ function VehicleForm({
           name="model"
           value={form.model}
           onChange={update}
-          placeholder="e.g. X3 M-Sport"
-          required
+          placeholder="e.g. Corolla 1.6"
         />
 
         <Field
           label="Manufacturing Year"
-          name="year"
-          value={form.year}
+          name="manufacturingYear"
+          value={form.manufacturingYear}
           onChange={update}
-          placeholder="2024"
           type="number"
-          required
-        />
-
-        <Field
-          label="License Plate Number"
-          name="plate"
-          value={form.plate}
-          onChange={update}
-          placeholder="WP ABC-1234"
-          required
+          min="1900"
+          max="2100"
+          placeholder="2022"
         />
 
         <Field
@@ -309,95 +250,78 @@ function VehicleForm({
           value={form.vin}
           onChange={update}
           placeholder="Enter VIN"
-          required
-          className="sm:col-span-2"
         />
 
         <Field
           label="Current Odometer (km)"
-          name="odometer"
-          value={form.odometer}
+          name="currentOdometer"
+          value={form.currentOdometer}
           onChange={update}
-          placeholder="e.g. 42150"
           type="number"
-          required
+          min="0"
+          placeholder="e.g. 45000"
         />
 
-        <label className="block">
-          <span className={labelClass}>Drivetrain / Fuel Type</span>
-          <select
-            name="fuel"
-            value={form.fuel}
-            onChange={update}
-            className={inputClass}
-            required
-          >
-            <option value="">Select type</option>
-            <option>Gasoline</option>
-            <option>Gasoline Turbo (xDrive)</option>
-            <option>Diesel</option>
-            <option>Hybrid</option>
-            <option>Plug-in Hybrid</option>
-            <option>Electric</option>
-          </select>
-        </label>
+        <Field
+          label="Drivetrain"
+          name="drivetrain"
+          value={form.drivetrain}
+          onChange={update}
+          placeholder="e.g. FWD, AWD, 4WD"
+        />
+
+        <Field
+          label="Fuel Type"
+          name="fuelType"
+          value={form.fuelType}
+          onChange={update}
+          placeholder="Petrol, Diesel, Hybrid..."
+        />
 
         <Field
           label="Primary Driver"
-          name="driver"
-          value={form.driver}
+          name="primaryDriver"
+          value={form.primaryDriver}
           onChange={update}
-          placeholder="Driver's name"
-          className="sm:col-span-2"
+        />
+
+        <Field
+          label="Insurance Provider"
+          name="insuranceProvider"
+          value={form.insuranceProvider}
+          onChange={update}
+        />
+
+        <Field
+          label="Insurance / Roadside Contact"
+          name="insuranceRoadsideContact"
+          value={form.insuranceRoadsideContact}
+          onChange={update}
         />
 
         <label className="block sm:col-span-2">
-          <span className={labelClass}>Workshop Service Notes & Fluid Specs</span>
+          <span className={labelClass}>
+            Workshop Service Notes & Fluid Specs
+          </span>
+
           <textarea
-            name="notes"
-            value={form.notes}
+            name="serviceNotes"
+            value={form.serviceNotes}
             onChange={update}
-            rows={3}
-            placeholder="Preferred oil, service requirements, and other notes..."
+            rows={4}
+            required
+            placeholder="Preferred oil, service requirements, fluid specifications..."
             className={inputClass}
           />
         </label>
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-[#eef3ff] p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h3 className="text-sm font-bold text-[#102338]">
-            Insurance & Roadside Dispatch
-          </h3>
-          <span className="text-[10px] font-semibold text-emerald-700">
-            Optional
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            label="Insurance Provider"
-            name="insurance"
-            value={form.insurance}
-            onChange={update}
-            placeholder="Insurance company"
-          />
-
-          <Field
-            label="Insurance / Roadside Contact"
-            name="insurancePhone"
-            value={form.insurancePhone}
-            onChange={update}
-            placeholder="Contact number"
-          />
-        </div>
       </div>
 
       <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+          disabled={saving}
+          className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
         >
           Cancel
         </button>
@@ -405,14 +329,19 @@ function VehicleForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60"
         >
           {saving ? (
             <LoaderCircle size={16} className="animate-spin" />
           ) : (
             <Save size={16} />
           )}
-          {saving ? "Saving..." : editing ? "Save Changes" : "Add Vehicle"}
+
+          {saving
+            ? "Saving..."
+            : editing
+              ? "Save Vehicle"
+              : "Add Vehicle"}
         </button>
       </div>
     </form>
@@ -420,152 +349,96 @@ function VehicleForm({
 }
 
 export default function MyProfile() {
-  const navigate = useNavigate();
+  const [profile, setProfile] = useState(profileDefaults);
+  const [vehicles, setVehicles] = useState([]);
 
-  const [profile, setProfile] = useState(initialProfile);
-  const [vehicles, setVehicles] = useState(initialVehicles);
-
-  const [profileForm, setProfileForm] = useState(initialProfile);
-  const [modal, setModal] = useState(null);
+  const [profileForm, setProfileForm] = useState(profileDefaults);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [modal, setModal] = useState(null);
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState(null);
-  const [apiError, setApiError] = useState("");
 
-  const fullName = `${profile.firstName} ${profile.lastName}`.trim();
+  const fullName =
+    `${profile.firstName} ${profile.lastName}`.trim();
 
-  useEffect(() => {
-    let active = true;
+  const loadProfile = async () => {
+    setLoading(true);
 
-    async function loadProfile() {
-      setLoading(true);
-      setApiError("");
-
-      try {
-        /*
-          Optional backend endpoints:
-          GET /api/customer/profile
-          GET /api/customer/vehicles
-
-          Adapt these paths to match your backend routes.
-        */
-        const [profileResult, vehicleResult] = await Promise.allSettled([
+    try {
+      const [profileResponse, vehiclesResponse] =
+        await Promise.all([
           api.get("/customer/profile"),
           api.get("/customer/vehicles"),
         ]);
 
-        if (!active) return;
+      const profileData =
+        profileResponse.data.profile;
 
-        if (profileResult.status === "fulfilled") {
-          const response = profileResult.value.data;
-          const data = response.profile ?? response.customer ?? response.data ?? response;
+      const vehicleData =
+        vehiclesResponse.data.vehicles;
 
-          if (data && typeof data === "object") {
-            const nameParts = String(data.name ?? "").split(" ");
+      setProfile({
+        ...profileDefaults,
+        ...profileData,
+      });
 
-            setProfile((current) => ({
-              ...current,
-              ...data,
-              firstName: data.firstName ?? nameParts[0] ?? current.firstName,
-              lastName:
-                data.lastName ??
-                nameParts.slice(1).join(" ") ??
-                current.lastName,
-              address: data.address ?? data.residentialAddress ?? current.address,
-              license: data.license ?? data.drivingLicense ?? current.license,
-            }));
-          }
-        }
-
-        if (vehicleResult.status === "fulfilled") {
-          const response = vehicleResult.value.data;
-          const data = response.vehicles ?? response.data ?? response;
-
-          if (Array.isArray(data)) {
-            setVehicles(
-              data.map((vehicle, index) => ({
-                ...initialVehicles[index % initialVehicles.length],
-                ...vehicle,
-                id: vehicle.id ?? vehicle._id ?? `vehicle-${index + 1}`,
-                make: vehicle.make ?? vehicle.brand ?? "",
-                model: vehicle.model ?? "",
-                year: String(vehicle.year ?? ""),
-                plate: vehicle.plate ?? vehicle.licensePlate ?? "",
-                vin: vehicle.vin ?? "",
-                odometer: String(vehicle.odometer ?? ""),
-                fuel: vehicle.fuel ?? vehicle.fuelType ?? "",
-              })),
-            );
-          }
-        }
-      } catch {
-        if (active) {
-          setApiError(
-            "Could not load profile data from the server. Sample data is shown.",
-          );
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
+      setVehicles(
+        Array.isArray(vehicleData) ? vehicleData : [],
+      );
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to load your profile. Please login again if your session expired.",
+      );
+    } finally {
+      setLoading(false);
     }
-
-    loadProfile();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  };
 
   useEffect(() => {
-    if (!notice) return undefined;
-
-    const timer = window.setTimeout(() => setNotice(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+    loadProfile();
+  }, []);
 
   const openProfileEditor = () => {
-    setProfileForm({ ...profile });
+    setProfileForm({
+      residentialAddress:
+        profile.residentialAddress || "",
+      drivingLicenseNumber:
+        profile.drivingLicenseNumber || "",
+    });
+
     setModal("profile");
   };
 
   const saveProfile = async (event) => {
     event.preventDefault();
+
+    if (
+      !profileForm.residentialAddress.trim() ||
+      !profileForm.drivingLicenseNumber.trim()
+    ) {
+      toast.error("Please complete all profile fields.");
+      return;
+    }
+
     setSaving(true);
-    setApiError("");
 
     try {
-      /*
-        Optional backend endpoint:
-        PUT /api/customer/profile
-      */
-      await api.put("/customer/profile", {
-        ...profileForm,
-        name: `${profileForm.firstName} ${profileForm.lastName}`.trim(),
-        residentialAddress: profileForm.address,
-        drivingLicense: profileForm.license,
-      });
+      const response = await api.put(
+        "/customer/profile",
+        profileForm,
+      );
 
-      setProfile({ ...profileForm });
+      setProfile(response.data.profile);
       setModal(null);
-      setNotice("Your profile was saved successfully.");
+
+      toast.success("Profile updated successfully.");
     } catch (error) {
-      /*
-        Keep the UI usable during frontend development.
-        Replace this fallback with an error message if you require
-        successful persistence to the backend before saving locally.
-      */
-      if (!error.response) {
-        setProfile({ ...profileForm });
-        setModal(null);
-        setNotice("Profile updated locally. The server was unavailable.");
-      } else {
-        setApiError(
-          error.response?.data?.message ||
-            "Unable to save the profile. Check your backend endpoint.",
-        );
-      }
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to save your profile.",
+      );
     } finally {
       setSaving(false);
     }
@@ -583,609 +456,367 @@ export default function MyProfile() {
 
   const saveVehicle = async (form) => {
     setSaving(true);
-    setApiError("");
 
-    const isEditing = modal === "editVehicle";
+    const editing = modal === "editVehicle";
 
     try {
-      let savedVehicle;
-
-      if (isEditing) {
-        /*
-          Optional backend endpoint:
-          PUT /api/customer/vehicles/:id
-        */
-        const response = await api.put(
-          `/customer/vehicles/${selectedVehicle.id}`,
+      const response = editing
+        ? await api.put(
+          `/customer/vehicles/${selectedVehicle._id}`,
           form,
-        );
-        savedVehicle =
-          response.data.vehicle ?? response.data.data ?? response.data;
-      } else {
-        /*
-          Optional backend endpoint:
-          POST /api/customer/vehicles
-        */
-        const response = await api.post("/customer/vehicles", form);
-        savedVehicle =
-          response.data.vehicle ?? response.data.data ?? response.data;
-      }
+        )
+        : await api.post("/customer/vehicles", form);
 
-      const vehicle = {
-        ...(isEditing ? selectedVehicle : {}),
-        ...form,
-        ...savedVehicle,
-        id:
-          savedVehicle.id ??
-          savedVehicle._id ??
-          selectedVehicle?.id ??
-          `vehicle-${Date.now()}`,
-        year: String(savedVehicle.year ?? form.year),
-        odometer: String(savedVehicle.odometer ?? form.odometer),
-        primary: isEditing
-          ? selectedVehicle.primary
-          : vehicles.length === 0,
-        condition: savedVehicle.condition ?? "Good Standing",
-        metricLabel: savedVehicle.metricLabel ?? "Vehicle Status",
-        metricValue: savedVehicle.metricValue ?? "Registered",
-        metricNote: savedVehicle.metricNote ?? "Vehicle profile saved",
-        serviceLabel: savedVehicle.serviceLabel ?? "Next Service Due",
-        serviceValue: savedVehicle.serviceValue ?? "To be scheduled",
-        serviceNote: savedVehicle.serviceNote ?? "Contact your workshop",
-        battery: savedVehicle.battery ?? "Check during next service",
-        tires: savedVehicle.tires ?? "Check during next service",
-        history: savedVehicle.history ?? 0,
-      };
+      const savedVehicle = response.data.vehicle;
 
-      if (isEditing) {
+      if (editing) {
         setVehicles((current) =>
-          current.map((item) =>
-            String(item.id) === String(selectedVehicle.id) ? vehicle : item,
+          current.map((vehicle) =>
+            String(vehicle._id) ===
+              String(savedVehicle._id)
+              ? savedVehicle
+              : vehicle,
           ),
         );
       } else {
-        setVehicles((current) => [...current, vehicle]);
+        setVehicles((current) => [
+          savedVehicle,
+          ...current,
+        ]);
       }
 
       setModal(null);
       setSelectedVehicle(null);
-      setNotice(
-        isEditing
-          ? "Vehicle details updated successfully."
-          : "New vehicle added successfully.",
+
+      toast.success(
+        editing
+          ? "Vehicle updated successfully."
+          : "Vehicle added successfully.",
       );
     } catch (error) {
-      if (!error.response) {
-        const vehicle = {
-          ...form,
-          id: selectedVehicle?.id ?? `vehicle-${Date.now()}`,
-          primary: selectedVehicle?.primary ?? vehicles.length === 0,
-          condition: selectedVehicle?.condition ?? "Good Standing",
-          metricLabel: selectedVehicle?.metricLabel ?? "Vehicle Status",
-          metricValue: selectedVehicle?.metricValue ?? "Registered",
-          metricNote: selectedVehicle?.metricNote ?? "Vehicle profile saved",
-          serviceLabel: selectedVehicle?.serviceLabel ?? "Next Service Due",
-          serviceValue: selectedVehicle?.serviceValue ?? "To be scheduled",
-          serviceNote: selectedVehicle?.serviceNote ?? "Contact your workshop",
-          battery: selectedVehicle?.battery ?? "Check during next service",
-          tires: selectedVehicle?.tires ?? "Check during next service",
-          history: selectedVehicle?.history ?? 0,
-        };
-
-        setVehicles((current) =>
-          isEditing
-            ? current.map((item) =>
-                String(item.id) === String(selectedVehicle.id) ? vehicle : item,
-              )
-            : [...current, vehicle],
-        );
-
-        setModal(null);
-        setSelectedVehicle(null);
-        setNotice(
-          isEditing
-            ? "Vehicle updated locally. The server was unavailable."
-            : "Vehicle added locally. The server was unavailable.",
-        );
-      } else {
-        setApiError(
-          error.response?.data?.message ||
-            "Unable to save the vehicle. Check your backend endpoint.",
-        );
-      }
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to save vehicle details.",
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const buttonSecondary =
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#102338] transition hover:border-slate-400 hover:bg-slate-50 sm:px-4 sm:text-sm";
-
-  const buttonPrimary =
-    "inline-flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-600 sm:px-5 sm:text-sm";
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
+          <LoaderCircle
+            size={22}
+            className="animate-spin text-orange-500"
+          />
+          Loading your profile...
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-full bg-[#f7f8fd] px-4 py-6 text-[#102338] sm:px-6 lg:px-7 lg:py-7">
-      <div className="mx-auto max-w-[1500px]">
+    <div className="min-h-screen bg-[#EFF4FF] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl space-y-6">
         {/* Page heading */}
-        <header className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs text-slate-500">
-              <span>Customer Portal</span>
-              <span>/</span>
-              <span className="font-semibold text-slate-900">My Profile</span>
-            </div>
 
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Account &amp; Vehicle Profile
+            <h1 className="mt-1 text-2xl font-bold text-[#102338]">
+              My Profile
             </h1>
 
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-              Manage your personal details, registered vehicle garage,
-              emergency contacts, and telemetry notification preferences.
+            <p className="mt-1 text-sm text-slate-500">
+              Manage your personal information and vehicles.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={loadProfile}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
+
+        {/* Customer profile */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <SectionHeader
+              icon={UserRound}
+              title="Personal Information"
+              description="Your registered account information."
+            />
+
             <button
               type="button"
               onClick={openProfileEditor}
-              className={buttonSecondary}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
             >
               <Pencil size={16} />
-              Edit Profile Details
-            </button>
-
-            <button
-              type="button"
-              onClick={openAddVehicle}
-              className={buttonPrimary}
-            >
-              <Plus size={17} />
-              Add New Vehicle
+              Edit Profile
             </button>
           </div>
-        </header>
 
-        {/* Alerts */}
-        {notice && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            <CheckCircle2 size={18} />
-            <span>{notice}</span>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="ml-auto rounded p-1 hover:bg-emerald-100"
-              aria-label="Dismiss message"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <InfoItem
+              icon={UserRound}
+              label="First Name"
+              value={profile.firstName}
+            />
 
-        {apiError && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            <AlertCircle size={18} className="mt-0.5 shrink-0" />
-            <span>{apiError}</span>
-          </div>
-        )}
+            <InfoItem
+              icon={UserRound}
+              label="Last Name"
+              value={profile.lastName}
+            />
 
-        {loading && (
-          <div className="mb-4 flex items-center gap-2 text-xs text-slate-500">
-            <LoaderCircle size={15} className="animate-spin" />
-            Loading profile information...
-          </div>
-        )}
+            <InfoItem
+              icon={Mail}
+              label="Email Address"
+              value={profile.email}
+            />
 
-        {/* Profile summary */}
-        <section className="mb-6 rounded-2xl border border-slate-300 bg-gradient-to-br from-white via-white to-blue-50 p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#31577d] to-[#0b2034] text-2xl font-extrabold text-white shadow-md sm:h-24 sm:w-24 sm:text-3xl">
-                {profile.firstName?.charAt(0)}
-                {profile.lastName?.charAt(0)}
-              </div>
+            <InfoItem
+              icon={Phone}
+              label="Phone Number"
+              value={profile.phone}
+            />
 
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-extrabold sm:text-2xl">
-                    {fullName}
-                  </h2>
+            <InfoItem
+              icon={MapPin}
+              label="Residential Address"
+              value={profile.residentialAddress}
+            />
 
-                  <StatusBadge>VERIFIED VEHICLE OWNER</StatusBadge>
-                </div>
-
-                <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-100 px-2.5 py-1 text-[10px] font-bold tracking-wide text-blue-900">
-                  <ShieldCheck size={12} />
-                  AUTOCARE CLUB PLATINUM
-                </div>
-
-                <div className="mt-3 flex flex-col gap-x-4 gap-y-2 text-xs text-slate-600 sm:flex-row sm:flex-wrap">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Mail size={14} />
-                    {profile.email}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5">
-                    <Phone size={14} />
-                    {profile.phone}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin size={14} />
-                    {profile.address}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays size={14} />
-                    Member Since {profile.memberSince}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-5 border-t border-slate-200 pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-              <div className="text-center">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                  Active Vehicles
-                </p>
-                <p className="text-2xl font-extrabold">
-                  {vehicles.length} Units
-                </p>
-              </div>
-
-              <div className="h-11 border-l border-slate-300" />
-
-              <div className="text-center">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                  Completed Services
-                </p>
-                <p className="text-2xl font-extrabold">12 Visits</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="my-5 border-t border-slate-200" />
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <SummaryTile
+            <InfoItem
               icon={ShieldCheck}
-              title="AutoCare Elite Warranty"
-              value="Valid until Nov 2026"
+              label="Driving License Number"
+              value={profile.drivingLicenseNumber}
             />
 
-            <SummaryTile
-              icon={Tag}
-              title="Service Loyalty Balance"
-              value="2,450 pts (Rs.1500 credit)"
-              orange
+            <InfoItem
+              icon={ShieldCheck}
+              label="Customer ID"
+              value={profile.customerId}
             />
 
-            <SummaryTile
-              icon={Radio}
-              title="OBD-II Cloud Telemetry"
-              value="Connected (Live 60Hz)"
+            <InfoItem
+              icon={CalendarDays}
+              label="Member Since"
+              value={
+                profile.createdAt
+                  ? new Date(
+                    profile.createdAt,
+                  ).toLocaleDateString()
+                  : "—"
+              }
             />
           </div>
         </section>
 
-        {/* Vehicle garage */}
-        <section>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-extrabold sm:text-xl">
-              Registered Garage Units
-            </h2>
+        {/* Vehicle section */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <SectionHeader
+              icon={CarFront}
+              title="My Vehicles"
+              description="Vehicles registered under your account."
+            />
 
-            <span className="text-xs text-slate-500">
-              {vehicles.length} registered{" "}
-              {vehicles.length === 1 ? "vehicle" : "vehicles"}
-            </span>
+            <button
+              type="button"
+              onClick={openAddVehicle}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#102338] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#184B65]"
+            >
+              <Plus size={17} />
+              Add Vehicle
+            </button>
           </div>
 
           {vehicles.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center">
-              <CarFront className="mx-auto text-slate-400" size={36} />
-              <h3 className="mt-3 font-bold">No vehicles registered yet</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Add your first vehicle to manage service details.
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center">
+              <CarFront
+                size={36}
+                className="mx-auto text-slate-400"
+              />
+
+              <h3 className="mt-3 text-sm font-bold text-slate-700">
+                No vehicles registered
+              </h3>
+
+              <p className="mt-1 text-xs text-slate-500">
+                Add your vehicle to manage its information.
               </p>
-              <button
-                type="button"
-                onClick={openAddVehicle}
-                className={`${buttonPrimary} mt-4`}
-              >
-                <Plus size={16} />
-                Add New Vehicle
-              </button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
               {vehicles.map((vehicle) => (
                 <article
-                  key={vehicle.id}
-                  className={`rounded-2xl border bg-white p-4 shadow-sm transition hover:shadow-md sm:p-5 ${
-                    vehicle.primary
-                      ? "border-[#a8bfd5] ring-1 ring-[#d9e5f1]"
-                      : "border-slate-300"
-                  }`}
+                  key={vehicle._id}
+                  className="overflow-hidden rounded-xl border border-slate-200"
                 >
-                  {/* Vehicle heading */}
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-[#102338]">
-                        <CarFront size={25} />
+                  <div className="flex items-start justify-between gap-3 bg-[#102338] p-4 text-white">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/10">
+                        <CarFront size={23} />
                       </div>
 
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-extrabold sm:text-base">
-                            {vehicle.year} {vehicle.make} {vehicle.model}
-                          </h3>
+                        <h3 className="truncate text-sm font-bold">
+                          {vehicle.make || "Vehicle"}{" "}
+                          {vehicle.model}
+                        </h3>
 
-                          {vehicle.primary && (
-                            <span className="rounded-full bg-[#0c2034] px-2 py-1 text-[9px] font-bold text-white">
-                              PRIMARY
-                            </span>
-                          )}
-
-                          {!vehicle.primary && (
-                            <span className="rounded-full bg-blue-100 px-2 py-1 text-[9px] font-bold text-blue-900">
-                              SECONDARY
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                          <span className="rounded bg-blue-50 px-2 py-1 font-mono font-bold text-[#102338]">
-                            {vehicle.plate || "Plate not provided"}
-                          </span>
-
-                          <span>
-                            VIN:{" "}
-                            <span className="font-medium">
-                              {vehicle.vin || "Not provided"}
-                            </span>
-                          </span>
-                        </div>
+                        <p className="mt-1 text-xs text-slate-300">
+                          {vehicle.registrationNumber}
+                        </p>
                       </div>
                     </div>
 
-                    <StatusBadge
-                      warning={String(vehicle.condition).toLowerCase().includes(
-                        "pending",
-                      )}
+                    <button
+                      type="button"
+                      onClick={() => openEditVehicle(vehicle)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white hover:bg-orange-600"
                     >
-                      {vehicle.condition || "Good Standing"}
-                    </StatusBadge>
+                      <Pencil size={14} />
+                      Edit
+                    </button>
                   </div>
 
-                  <div className="my-4 border-t border-slate-200" />
-
-                  {/* Vehicle metrics */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <MetricTile
-                      title="Odometer"
-                      value={`${Number(vehicle.odometer || 0).toLocaleString()} km`}
-                      note="Current recorded mileage"
+                  <div className="grid grid-cols-2 gap-3 p-4">
+                    <VehicleInfo
+                      icon={CalendarDays}
+                      label="Year"
+                      value={vehicle.manufacturingYear}
                     />
 
-                    <MetricTile
-                      title={vehicle.metricLabel || "Vehicle Status"}
-                      value={vehicle.metricValue || "Registered"}
-                      note={vehicle.metricNote || "Vehicle profile saved"}
+                    <VehicleInfo
+                      icon={Gauge}
+                      label="Odometer"
+                      value={
+                        vehicle.currentOdometer != null
+                          ? `${vehicle.currentOdometer} km`
+                          : "—"
+                      }
                     />
 
-                    <MetricTile
-                      title={vehicle.serviceLabel || "Next Service Due"}
-                      value={vehicle.serviceValue || "To be scheduled"}
-                      note={vehicle.serviceNote || "Contact your workshop"}
-                      warning={String(vehicle.serviceValue)
-                        .toLowerCase()
-                        .includes("due")}
+                    <VehicleInfo
+                      icon={Fuel}
+                      label="Fuel Type"
+                      value={vehicle.fuelType}
                     />
-                  </div>
 
-                  <div className="my-4 border-t border-slate-200" />
+                    <VehicleInfo
+                      icon={CarFront}
+                      label="Drivetrain"
+                      value={vehicle.drivetrain}
+                    />
 
-                  <div className="flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <BatteryCharging size={14} className="text-emerald-600" />
-                      {vehicle.battery || "Battery status not available"}
-                    </span>
+                    <VehicleInfo
+                      icon={UserRound}
+                      label="Primary Driver"
+                      value={vehicle.primaryDriver}
+                    />
 
-                    <span className="inline-flex items-center gap-1.5">
-                      <Gauge size={14} className="text-emerald-600" />
-                      {vehicle.tires || "Tire status not available"}
-                    </span>
-                  </div>
+                    <VehicleInfo
+                      icon={ShieldCheck}
+                      label="Insurance"
+                      value={vehicle.insuranceProvider}
+                    />
 
-                  {/* Vehicle actions */}
-                  <div className="mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate("/customer/book-service", {
-                            state: { vehicleId: vehicle.id },
-                          })
-                        }
-                        className={buttonPrimary}
-                      >
+                    <div className="col-span-2 rounded-lg bg-[#eef3ff] p-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                         <Wrench size={14} />
-                        Service Now
-                      </button>
+                        Workshop Notes
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate("/customer/bookings", {
-                            state: { vehicleId: vehicle.id },
-                          })
-                        }
-                        className={buttonSecondary}
-                      >
-                        <ClipboardList size={14} />
-                        Service History ({vehicle.history ?? 0})
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditVehicle(vehicle)}
-                        className={buttonSecondary}
-                      >
-                        <Pencil size={14} />
-                        Edit Details
-                      </button>
+                      <p className="mt-2 whitespace-pre-wrap break-words text-xs text-slate-700">
+                        {vehicle.serviceNotes || "—"}
+                      </p>
                     </div>
                   </div>
                 </article>
               ))}
             </div>
           )}
-
-          {/* Add vehicle call-to-action */}
-          <button
-            type="button"
-            onClick={openAddVehicle}
-            className="mt-4 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-white/50 px-5 py-8 text-center transition hover:border-orange-400 hover:bg-orange-50/50 sm:py-10"
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 text-[#102338]">
-              <Plus size={24} />
-            </span>
-
-            <span className="mt-3 text-sm font-bold">
-              Add Another Vehicle to Fleet
-            </span>
-
-            <span className="mt-1 max-w-md text-xs leading-5 text-slate-600">
-              Connect another personal or commercial car, configure its details,
-              and manage maintenance records in one place.
-            </span>
-          </button>
         </section>
-
-        {/* Bottom status line */}
-        <footer className="mt-7 flex flex-col justify-between gap-3 border-t border-slate-300 py-5 text-[11px] text-slate-600 sm:flex-row sm:items-center">
-          <span className="flex items-center gap-2 font-semibold">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Workshop Bay 04 &amp; Diagnostic Telemetry Servers Operational
-          </span>
-
-          <span>© 2025 AutoCare Fleet Systems Inc. All rights reserved.</span>
-        </footer>
       </div>
 
       {/* Edit profile modal */}
       {modal === "profile" && (
         <Modal
-          title="Edit Profile Details"
-          subtitle="Update your personal information and contact details."
+          title="Edit Personal Information"
+          subtitle="Update your residential address and driving license."
           onClose={() => setModal(null)}
         >
           <form onSubmit={saveProfile} className="space-y-5">
-            <div className="flex items-center gap-3 rounded-xl bg-[#eef3ff] p-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0c2034] text-sm font-bold text-white">
-                {profile.firstName?.charAt(0)}
-                {profile.lastName?.charAt(0)}
-              </div>
-
-              <div>
-                <p className="text-sm font-bold">{fullName}</p>
-                <p className="text-xs text-slate-500">
-                  Customer profile information
-                </p>
-              </div>
-            </div>
-
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label="First Name"
-                name="firstName"
-                value={profileForm.firstName}
-                onChange={(event) =>
-                  setProfileForm((current) => ({
-                    ...current,
-                    firstName: event.target.value,
-                  }))
-                }
-                required
+                value={profile.firstName}
+                readOnly
+                required={false}
               />
 
               <Field
                 label="Last Name"
-                name="lastName"
-                value={profileForm.lastName}
-                onChange={(event) =>
-                  setProfileForm((current) => ({
-                    ...current,
-                    lastName: event.target.value,
-                  }))
-                }
-                required
+                value={profile.lastName}
+                readOnly
+                required={false}
               />
 
               <Field
                 label="Email Address"
-                name="email"
-                value={profileForm.email}
-                onChange={(event) =>
-                  setProfileForm((current) => ({
-                    ...current,
-                    email: event.target.value,
-                  }))
-                }
-                type="email"
-                required
+                value={profile.email}
+                readOnly
+                required={false}
               />
 
               <Field
                 label="Phone Number"
-                name="phone"
-                value={profileForm.phone}
-                onChange={(event) =>
-                  setProfileForm((current) => ({
-                    ...current,
-                    phone: event.target.value,
-                  }))
-                }
-                type="tel"
-                required
+                value={profile.phone}
+                readOnly
+                required={false}
               />
 
               <Field
                 label="Residential Address"
-                name="address"
-                value={profileForm.address}
+                name="residentialAddress"
+                value={profileForm.residentialAddress}
                 onChange={(event) =>
                   setProfileForm((current) => ({
                     ...current,
-                    address: event.target.value,
+                    residentialAddress: event.target.value,
                   }))
                 }
-                className="sm:col-span-2"
+                placeholder="Enter your residential address"
               />
 
               <Field
                 label="Driving License Number"
-                name="license"
-                value={profileForm.license}
+                name="drivingLicenseNumber"
+                value={profileForm.drivingLicenseNumber}
                 onChange={(event) =>
                   setProfileForm((current) => ({
                     ...current,
-                    license: event.target.value,
+                    drivingLicenseNumber: event.target.value,
                   }))
                 }
-                className="sm:col-span-2"
+                placeholder="Enter your license number"
               />
             </div>
 
-            <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+            <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className={buttonSecondary}
+                disabled={saving}
+                className="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -1193,13 +824,17 @@ export default function MyProfile() {
               <button
                 type="submit"
                 disabled={saving}
-                className={`${buttonPrimary} disabled:opacity-60`}
+                className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60"
               >
                 {saving ? (
-                  <LoaderCircle size={16} className="animate-spin" />
+                  <LoaderCircle
+                    size={16}
+                    className="animate-spin"
+                  />
                 ) : (
                   <Save size={16} />
                 )}
+
                 {saving ? "Saving..." : "Save Profile"}
               </button>
             </div>
@@ -1207,47 +842,64 @@ export default function MyProfile() {
         </Modal>
       )}
 
-      {/* Add vehicle modal */}
-      {modal === "addVehicle" && (
+      {/* Add or edit vehicle modal */}
+      {(modal === "addVehicle" || modal === "editVehicle") && (
         <Modal
-          title="Add New Vehicle"
-          subtitle="Register a vehicle in your AutoCare garage."
-          onClose={() => setModal(null)}
-          wide
-        >
-          <VehicleForm
-            initialData={null}
-            onCancel={() => setModal(null)}
-            onSave={saveVehicle}
-            saving={saving}
-            editing={false}
-          />
-        </Modal>
-      )}
-
-      {/* Edit vehicle modal */}
-      {modal === "editVehicle" && selectedVehicle && (
-        <Modal
-          title="Edit Vehicle Profile"
-          subtitle={`${selectedVehicle.year} ${selectedVehicle.make} ${selectedVehicle.model} (${selectedVehicle.plate})`}
+          title={
+            modal === "editVehicle"
+              ? "Edit Vehicle"
+              : "Add New Vehicle"
+          }
+          subtitle="Enter all vehicle information before saving."
           onClose={() => {
             setModal(null);
             setSelectedVehicle(null);
           }}
-          wide
         >
           <VehicleForm
             initialData={selectedVehicle}
+            editing={modal === "editVehicle"}
+            saving={saving}
             onCancel={() => {
               setModal(null);
               setSelectedVehicle(null);
             }}
             onSave={saveVehicle}
-            saving={saving}
-            editing
           />
         </Modal>
       )}
+    </div>
+  );
+}
+
+function InfoItem({ icon: Icon, label, value }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3 rounded-xl bg-[#eef3ff] p-3.5">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#184B65]">
+        <Icon size={17} />
+      </div>
+
+      <div className="min-w-0">
+        <p className="text-[11px] text-slate-500">{label}</p>
+        <p className="mt-1 break-words text-sm font-semibold text-[#102338]">
+          {value || "Not provided"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function VehicleInfo({ icon: Icon, label, value }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-[#eef3ff] p-3">
+      <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+        <Icon size={13} />
+        {label}
+      </div>
+
+      <p className="mt-1 break-words text-xs font-bold text-[#102338]">
+        {value || "—"}
+      </p>
     </div>
   );
 }

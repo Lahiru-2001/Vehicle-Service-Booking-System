@@ -1,23 +1,20 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
 import {
   Search,
-  CalendarDays,
-  Bell,
-  CircleHelp,
   Plus,
-  CheckCircle2,
+  RefreshCw,
+  LoaderCircle,
   AlertCircle,
   X,
-  LoaderCircle,
+  Users,
 } from "lucide-react";
+import toast from "react-hot-toast";
 
 import api from "../../api/client";
 
 import {
-  initialCustomers,
   getCustomerName,
 } from "../../data/customerData";
 
@@ -28,28 +25,109 @@ import CustomerModal from "../../components/admin/customers/CustomerModal";
 import VehicleModal from "../../components/admin/customers/VehicleModal";
 import CustomerBookingModal from "../../components/admin/customers/CustomerBookingModal";
 
+const getArrayFromResponse = (response) => {
+  const data = response?.data;
+
+  const possibleArrays = [
+    data?.data?.customers,
+    data?.customers,
+    data?.data,
+  ];
+
+  return possibleArrays.find(Array.isArray) || [];
+};
+
+const normalizeVehicle = (vehicle = {}) => ({
+  ...vehicle,
+  id: String(vehicle._id || vehicle.id || ""),
+  make: vehicle.make || "",
+  model: vehicle.model || "",
+  year: vehicle.manufacturingYear || vehicle.year || "",
+  plate: vehicle.registrationNumber || vehicle.plate || "",
+  vin: vehicle.vin || "",
+  mileage:
+    vehicle.currentOdometer !== undefined &&
+      vehicle.currentOdometer !== null
+      ? `${vehicle.currentOdometer} km`
+      : vehicle.mileage || "N/A",
+  status: vehicle.status || "Active",
+});
+
+const normalizeCustomer = (item = {}) => {
+  const firstName =
+    item.firstName ||
+    item.fullName?.trim().split(/\s+/)[0] ||
+    "";
+
+  const lastName =
+    item.lastName ||
+    item.fullName?.trim().split(/\s+/).slice(1).join(" ") ||
+    "";
+
+  const vehicles = Array.isArray(item.vehicles)
+    ? item.vehicles.map(normalizeVehicle)
+    : [];
+
+  return {
+    ...item,
+    id: String(item._id || item.id || ""),
+    firstName,
+    lastName,
+    fullName:
+      item.fullName ||
+      [firstName, lastName].filter(Boolean).join(" ") ||
+      item.name ||
+      "Customer",
+    email: item.email || "",
+    phone: item.phone || "",
+    location:
+      item.residentialAddress ||
+      item.address ||
+      item.location ||
+      "",
+    customerType:
+      item.customerType ||
+      item.type ||
+      "Individual",
+    tier:
+      item.tier ||
+      item.loyaltyTier ||
+      "Standard",
+    points: Number(item.points || item.loyaltyPoints || 0),
+    memberSince: item.memberSince || item.createdAt || "",
+    verified: Boolean(item.verified),
+    vehicles,
+    activeVehicles: vehicles.length,
+    totalVisits: Number(item.totalVisits || 0),
+    lifetimeSpend: Number(item.lifetimeSpend || 0),
+    overdueInvoices: Number(item.overdueInvoices || 0),
+    recentServices: Array.isArray(item.recentServices)
+      ? item.recentServices
+      : [],
+  };
+};
+
+const getErrorMessage = (error, fallback) =>
+  error.response?.data?.message ||
+  error.message ||
+  fallback;
+
 export default function Customers() {
   const navigate = useNavigate();
 
-  // CUSTOMER DATA
-  const [customers, setCustomers] = useState(initialCustomers);
-  const [selectedCustomerId, setSelectedCustomerId] = useState(
-    initialCustomers[0]?.id || null
-  );
+  const [customers, setCustomers] = useState([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(null);
 
-  // SEARCH AND PAGINATION
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const pageSize = 5;
 
-  // CHECKBOX SELECTION
   const [selectedIds, setSelectedIds] = useState([]);
 
-  // LOADING
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
-  // MODALS
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [showVehicleModal, setShowVehicleModal] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
@@ -57,126 +135,54 @@ export default function Customers() {
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [activeCustomer, setActiveCustomer] = useState(null);
 
-  // NOTIFICATION
-  const [notification, setNotification] = useState(null);
+  const pageSize = 5;
 
-  const [actionLoading, setActionLoading] = useState(false);
+  const loadCustomers = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
 
-  const notify = (message, type = "success") => {
-    setNotification({ message, type });
-  };
+    try {
+      const response = await api.get("/customers");
+      const rawCustomers = getArrayFromResponse(response);
 
-  // -----------------------------------------
-  // LOAD CUSTOMERS
-  // -----------------------------------------
+      const normalized = rawCustomers
+        .map(normalizeCustomer)
+        .filter((customer) => customer.id);
 
-  useEffect(() => {
-    let mounted = true;
+      setCustomers(normalized);
 
-    const loadCustomers = async () => {
-      setLoading(true);
-
-      try {
-        const response = await api.get("/customers");
-
-        const raw =
-          response.data?.data?.customers ||
-          response.data?.customers ||
-          response.data?.data ||
-          response.data;
-
-        if (mounted && Array.isArray(raw)) {
-          const normalized = raw.map(normalizeCustomer);
-
-          setCustomers(normalized);
-
-          setSelectedCustomerId((current) =>
-            normalized.some((item) => item.id === current)
-              ? current
-              : normalized[0]?.id || null
-          );
+      setSelectedCustomerId((current) => {
+        if (
+          current &&
+          normalized.some((customer) => customer.id === current)
+        ) {
+          return current;
         }
-      } catch (error) {
-        console.warn(
-          "Customer API unavailable. Using demonstration data.",
-          error.message
-        );
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
 
-    loadCustomers();
+        return normalized[0]?.id || null;
+      });
 
-    return () => {
-      mounted = false;
-    };
+      setSelectedIds((current) =>
+        current.filter((id) =>
+          normalized.some((customer) => customer.id === id)
+        )
+      );
+    } catch (error) {
+      const message = getErrorMessage(
+        error,
+        "Unable to load customers from the database."
+      );
+
+      setLoadError(message);
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // -----------------------------------------
-  // NORMALIZE CUSTOMER DATA
-  // -----------------------------------------
-
-  function normalizeCustomer(item) {
-    const id = String(item.id || item._id);
-
-    const vehicles = (item.vehicles || []).map((vehicle) => ({
-      ...vehicle,
-      id: String(vehicle.id || vehicle._id),
-      make: vehicle.make || "",
-      model: vehicle.model || "",
-      year: Number(vehicle.year || 0),
-      plate: vehicle.plate || vehicle.registrationNumber || "",
-      vin: vehicle.vin || "",
-      mileage: vehicle.mileage
-        ? String(vehicle.mileage).includes("km")
-          ? String(vehicle.mileage)
-          : `${vehicle.mileage} km`
-        : "N/A",
-      status: vehicle.status || "Healthy",
-    }));
-
-    const firstName =
-      item.firstName ||
-      item.name?.split(" ")[0] ||
-      "";
-
-    const lastName =
-      item.lastName ||
-      item.name?.split(" ").slice(1).join(" ") ||
-      "";
-
-    return {
-      ...item,
-      id,
-      firstName,
-      lastName,
-      fullName:
-        item.fullName ||
-        item.name ||
-        `${firstName} ${lastName}`.trim(),
-      email: item.email || "",
-      phone: item.phone || "",
-      location: item.location || item.address || "",
-      customerType: item.customerType || item.type || "Individual",
-      tier: item.tier || item.loyaltyTier || "Standard",
-      points: Number(item.points || 0),
-      memberSince: item.memberSince || "",
-      verified: Boolean(item.verified),
-      vehicles,
-      activeVehicles: Number(
-        item.activeVehicles ?? vehicles.length
-      ),
-      totalVisits: Number(item.totalVisits || 0),
-      lifetimeSpend: Number(item.lifetimeSpend || 0),
-      overdueInvoices: Number(item.overdueInvoices || 0),
-      recentServices: item.recentServices || [],
-    };
-  }
-
-  // -----------------------------------------
-  // SELECTED CUSTOMER
-  // -----------------------------------------
+  useEffect(() => {
+    loadCustomers();
+  }, [loadCustomers]);
 
   const selectedCustomer = useMemo(
     () =>
@@ -186,38 +192,42 @@ export default function Customers() {
     [customers, selectedCustomerId]
   );
 
-  // -----------------------------------------
-  // FILTER CUSTOMERS
-  // -----------------------------------------
-
   const filteredCustomers = useMemo(() => {
     let result = [...customers];
 
     if (filter !== "all") {
       result = result.filter(
         (customer) =>
-          customer.tier.toLowerCase() === filter.toLowerCase()
+          customer.tier?.toLowerCase() === filter.toLowerCase() ||
+          customer.customerType?.toLowerCase() === filter.toLowerCase()
       );
     }
 
-    if (search.trim()) {
-      const query = search.toLowerCase();
+    const query = search.trim().toLowerCase();
 
+    if (query) {
       result = result.filter((customer) => {
-        const vehicles = customer.vehicles || [];
+        const vehicleMatch = customer.vehicles.some((vehicle) => {
+          const vehicleText = [
+            vehicle.make,
+            vehicle.model,
+            vehicle.plate,
+            vehicle.vin,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+
+          return vehicleText.includes(query);
+        });
 
         return (
           getCustomerName(customer).toLowerCase().includes(query) ||
           customer.email.toLowerCase().includes(query) ||
           customer.phone.toLowerCase().includes(query) ||
           customer.id.toLowerCase().includes(query) ||
-          vehicles.some(
-            (vehicle) =>
-              `${vehicle.make} ${vehicle.model}`
-                .toLowerCase()
-                .includes(query) ||
-              vehicle.plate?.toLowerCase().includes(query)
-          )
+          String(customer.customerId || "").toLowerCase().includes(query) ||
+          vehicleMatch
         );
       });
     }
@@ -225,9 +235,9 @@ export default function Customers() {
     return result;
   }, [customers, filter, search]);
 
-  // -----------------------------------------
-  // PAGINATION
-  // -----------------------------------------
+  useEffect(() => {
+    setPage(1);
+  }, [search, filter]);
 
   const totalPages = Math.max(
     1,
@@ -245,10 +255,6 @@ export default function Customers() {
     }
   }, [page, totalPages]);
 
-  // -----------------------------------------
-  // CUSTOMER SELECTION
-  // -----------------------------------------
-
   const selectCustomer = (customer) => {
     setSelectedCustomerId(customer.id);
   };
@@ -261,10 +267,8 @@ export default function Customers() {
     );
   };
 
-  const toggleSelectAll = () => {
-    const visibleIds = visibleCustomers.map(
-      (customer) => customer.id
-    );
+  const toggleAllVisible = () => {
+    const visibleIds = visibleCustomers.map((customer) => customer.id);
 
     const allSelected = visibleIds.every((id) =>
       selectedIds.includes(id)
@@ -277,379 +281,250 @@ export default function Customers() {
     );
   };
 
-  // -----------------------------------------
-  // OPEN MODALS
-  // -----------------------------------------
-
-  const openAddCustomer = () => {
+  const openCreateCustomer = () => {
     setEditingCustomer(null);
     setShowCustomerModal(true);
   };
 
   const openEditCustomer = (customer) => {
-    setEditingCustomer(customer);
+    const target = customer || selectedCustomer;
+
+    if (!target) return;
+
+    setEditingCustomer(target);
     setShowCustomerModal(true);
   };
 
   const openAddVehicle = (customer) => {
-    setActiveCustomer(customer);
+    const target = customer || selectedCustomer;
+
+    if (!target) {
+      toast.error("Please select a customer first.");
+      return;
+    }
+
+    setActiveCustomer(target);
     setShowVehicleModal(true);
   };
 
   const openCreateBooking = (customer) => {
-    setActiveCustomer(customer);
+    const target = customer || selectedCustomer;
+
+    if (!target) {
+      toast.error("Please select a customer first.");
+      return;
+    }
+
+    if (!target.vehicles?.length) {
+      toast.error("Add a vehicle before creating a booking.");
+      return;
+    }
+
+    setActiveCustomer(target);
     setShowBookingModal(true);
   };
 
-  // -----------------------------------------
-  // SAVE CUSTOMER
-  // -----------------------------------------
-
-  const handleSaveCustomer = async (form) => {
+  const handleSaveCustomer = async (formData) => {
     const payload = {
-      firstName: form.firstName,
-      lastName: form.lastName,
-      name: form.fullName,
-      email: form.email,
-      phone: form.phone,
-      location: form.location,
-      customerType: form.customerType,
-      tier: form.tier,
+      firstName: String(formData.firstName || "").trim(),
+      lastName: String(formData.lastName || "").trim(),
+      email: String(formData.email || "").trim().toLowerCase(),
+      phone: String(formData.phone || "").trim(),
     };
 
+    if (
+      !payload.firstName ||
+      !payload.lastName ||
+      !payload.email ||
+      !payload.phone
+    ) {
+      throw new Error("Please complete all required customer details.");
+    }
+
+    setActionLoading(true);
+
     try {
+      let response;
+
       if (editingCustomer) {
-        const response = await api.patch(
+        response = await api.patch(
           `/customers/${editingCustomer.id}`,
           payload
         );
 
-        const saved =
-          response.data?.data?.customer ||
-          response.data?.customer ||
-          response.data?.data ||
-          response.data;
-
-        const updated = normalizeCustomer({
-          ...editingCustomer,
-          ...payload,
-          ...saved,
-          id: editingCustomer.id,
-        });
-
-        setCustomers((previous) =>
-          previous.map((item) =>
-            item.id === editingCustomer.id ? updated : item
-          )
-        );
-
-        setSelectedCustomerId(editingCustomer.id);
-        notify("Customer updated successfully.");
+        toast.success("Customer updated successfully.");
       } else {
-        const response = await api.post(
-          "/customers",
-          payload
-        );
+        response = await api.post("/customers", payload);
 
-        const saved =
-          response.data?.data?.customer ||
-          response.data?.customer ||
-          response.data?.data ||
-          response.data;
+        toast.success("Customer created successfully.");
+      }
 
-        const created = normalizeCustomer({
-          ...payload,
-          ...saved,
+      const saved =
+        response.data?.data?.customer ||
+        response.data?.customer ||
+        response.data?.data;
+
+      if (saved?._id || saved?.id) {
+        const normalized = normalizeCustomer(saved);
+
+        setCustomers((previous) => {
+          if (editingCustomer) {
+            return previous.map((item) =>
+              item.id === editingCustomer.id
+                ? {
+                  ...item,
+                  ...normalized,
+                  vehicles: item.vehicles,
+                }
+                : item
+            );
+          }
+
+          return [normalized, ...previous];
         });
 
-        setCustomers((previous) => [created, ...previous]);
-        setSelectedCustomerId(created.id);
-        setPage(1);
-
-        notify("New customer created successfully.");
+        setSelectedCustomerId(normalized.id);
       }
 
       setShowCustomerModal(false);
+      setEditingCustomer(null);
+
+      await loadCustomers();
     } catch (error) {
       throw new Error(
-        error.response?.data?.message ||
-          "Unable to save customer. Check the customer API."
+        getErrorMessage(error, "Unable to save customer.")
       );
+    } finally {
+      setActionLoading(false);
     }
   };
 
-  // -----------------------------------------
-  // ADD VEHICLE
-  // -----------------------------------------
-
   const handleAddVehicle = async (vehicle) => {
-    if (!activeCustomer) return;
+    if (!activeCustomer) {
+      throw new Error("Please select a customer first.");
+    }
 
     const payload = {
-      make: vehicle.make,
-      model: vehicle.model,
-      year: Number(vehicle.year),
-      registrationNumber: vehicle.plate,
-      plate: vehicle.plate,
-      vin: vehicle.vin,
-      mileage: Number.parseInt(vehicle.mileage, 10) || 0,
-      status: vehicle.status,
+      registrationNumber: String(
+        vehicle.registrationNumber || vehicle.plate || ""
+      )
+        .trim()
+        .toUpperCase(),
+      model: String(vehicle.model || "").trim(),
     };
 
+    if (!payload.registrationNumber || !payload.model) {
+      throw new Error(
+        "Vehicle model and registration number are required."
+      );
+    }
+
+    setActionLoading(true);
+
     try {
-      const response = await api.post(
+      await api.post(
         `/customers/${activeCustomer.id}/vehicles`,
         payload
       );
 
-      const saved =
-        response.data?.data?.vehicle ||
-        response.data?.vehicle ||
-        response.data?.data ||
-        response.data;
-
-      const newVehicle = {
-        ...vehicle,
-        ...saved,
-        id: String(saved.id || saved._id || `VEH-${Date.now()}`),
-        plate: saved.plate || saved.registrationNumber || vehicle.plate,
-        mileage: vehicle.mileage,
-      };
-
-      setCustomers((previous) =>
-        previous.map((customer) =>
-          customer.id === activeCustomer.id
-            ? {
-                ...customer,
-                vehicles: [
-                  ...(customer.vehicles || []),
-                  newVehicle,
-                ],
-                activeVehicles:
-                  (customer.activeVehicles || 0) + 1,
-              }
-            : customer
-        )
-      );
+      toast.success("Vehicle added successfully.");
 
       setShowVehicleModal(false);
-      notify("Vehicle registered successfully.");
+      await loadCustomers();
     } catch (error) {
       throw new Error(
-        error.response?.data?.message ||
-          "Unable to register vehicle."
+        getErrorMessage(error, "Unable to add vehicle.")
       );
+    } finally {
+      setActionLoading(false);
     }
   };
 
-  // -----------------------------------------
-  // CREATE BOOKING
-  // -----------------------------------------
+  const handleCreateBooking = async (bookingForm) => {
+    if (!activeCustomer) {
+      throw new Error("Please select a customer first.");
+    }
+    const payload = {
+      customerId: activeCustomer.id,
+      vehicleId: bookingForm.vehicleId,
+      servicePackage: bookingForm.servicePackage,
+      appointmentDate: bookingForm.serviceDate,
+      timeSlot: bookingForm.serviceTime,
+      notes: bookingForm.notes || "",
+    };
 
-  const handleCreateBooking = async (booking) => {
+    setActionLoading(true);
+
     try {
-      await api.post("/bookings", {
-        customerId: booking.customerId,
-        vehicleId: booking.vehicleId,
-        servicePackage: booking.servicePackage,
-        serviceDate: booking.serviceDate,
-        serviceTime: booking.serviceTime,
-        notes: booking.notes,
-      });
+      await api.post("/bookings/admin", payload);
+
+      toast.success("Service booking created successfully.");
 
       setShowBookingModal(false);
-      notify("Service booking created successfully.");
+      await loadCustomers();
     } catch (error) {
       throw new Error(
-        error.response?.data?.message ||
-          "Unable to create booking. Check the booking API."
+        getErrorMessage(error, "Unable to create service booking.")
       );
+    } finally {
+      setActionLoading(false);
     }
   };
-
-  // -----------------------------------------
-  // SMS REMINDER
-  // -----------------------------------------
 
   const handleSendReminder = async (customer) => {
-    if (!customer.phone) {
-      notify("Customer phone number is not available.", "error");
-      return;
-    }
+    if (!customer) return;
 
-    const confirmed = window.confirm(
-      `Send a service reminder to ${customer.fullName} at ${customer.phone}?`
-    );
-
-    if (!confirmed) return;
-
-    setActionLoading(true);
-
-    try {
-      await api.post("/notifications/sms", {
-        customerId: customer.id,
-        phone: customer.phone,
-        message: `Hello ${customer.firstName}, this is AutoCare. Please contact us to arrange your vehicle service.`,
-      });
-
-      notify("SMS reminder sent successfully.");
-    } catch (error) {
-      notify(
-        error.response?.data?.message ||
-          "SMS service is not configured or the reminder could not be sent.",
-        "error"
-      );
-    } finally {
-      setActionLoading(false);
-    }
+    toast("SMS reminder service is not connected yet.", {
+      icon: "ℹ️",
+    });
   };
 
-  // -----------------------------------------
-  // VIEW CUSTOMER DOSSIER
-  // -----------------------------------------
+  const handleViewDossier = (customer) => {
+    if (!customer) return;
 
-  const handleViewDossier = async (customer) => {
-    setActionLoading(true);
 
-    try {
-      const response = await api.get(
-        `/customers/${customer.id}/dossier`
-      );
-
-      const dossier =
-        response.data?.data?.dossier ||
-        response.data?.dossier ||
-        response.data;
-
-      // Open a readable print view using the returned dossier data.
-      const printable = window.open("", "_blank");
-
-      if (!printable) {
-        throw new Error("Please allow popups to view the dossier.");
-      }
-
-      const safe = (value) =>
-        String(value ?? "").replace(/[&<>"']/g, (character) => ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[character]);
-
-      printable.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>AutoCare Customer Dossier</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 35px; color: #10243b; }
-            h1 { color: #10243b; }
-            h2 { margin-top: 28px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
-            p { font-size: 13px; line-height: 1.8; }
-            table { width: 100%; border-collapse: collapse; }
-            td, th { padding: 10px; border: 1px solid #ddd; text-align: left; font-size: 12px; }
-          </style>
-        </head>
-        <body>
-          <h1>AutoCare Customer Dossier</h1>
-          <p>Customer: ${safe(customer.fullName)}</p>
-          <p>Reference: ${safe(customer.id)}</p>
-          <p>Email: ${safe(customer.email)}</p>
-          <p>Phone: ${safe(customer.phone)}</p>
-          <h2>Customer Records</h2>
-          <pre>${safe(JSON.stringify(dossier, null, 2))}</pre>
-          <script>window.onload = () => window.print();</script>
-        </body>
-        </html>
-      `);
-
-      printable.document.close();
-      notify("Customer dossier opened.");
-    } catch (error) {
-      notify(
-        error.response?.data?.message ||
-          error.message ||
-          "Unable to retrieve customer dossier.",
-        "error"
-      );
-    } finally {
-      setActionLoading(false);
-    }
+    navigate("/admin/bookings", {
+      state: {
+        customerId: customer.id,
+      },
+    });
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1800px] space-y-4">
+    <div className="min-h-screen bg-[#f1f4fa] px-3 py-4 sm:px-5 lg:px-6">
+      {/* PAGE HEADER */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
 
-      {/* -------------------------------- */}
-      {/* PAGE TOP BAR */}
-      {/* -------------------------------- */}
 
-      <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500">Admin Portal</span>
-
-          <span className="text-slate-300">›</span>
-
-          <h1 className="font-extrabold text-[#10243b]">
-            Customers
+          <h1 className="mt-2 text-xl font-extrabold text-[#10243b]">
+            Customer Management
           </h1>
 
-          <span className="ml-2 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            OPERATIONAL: 6/6 ACTIVE BAYS
-          </span>
+          <p className="mt-1 text-xs text-slate-500">
+            Manage customer accounts, registered vehicles and service
+            relationships.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[190px] flex-1 sm:flex-none">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-
-            <input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search customers by name, phone..."
-              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs outline-none focus:border-orange-400 sm:w-60"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
-            <CalendarDays size={14} className="text-slate-500" />
-
-            <span className="text-[10px] font-semibold text-slate-600">
-              {new Date().toLocaleDateString("en-US", {
-                weekday: "short",
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </span>
-          </div>
-
           <button
-            title="Notifications"
-            className="relative rounded-lg p-2 text-slate-500 hover:bg-white"
+            type="button"
+            onClick={loadCustomers}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
-            <Bell size={17} />
-            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-orange-500" />
+            <RefreshCw
+              size={14}
+              className={loading ? "animate-spin" : ""}
+            />
+            Refresh
           </button>
 
           <button
-            title="Help"
-            className="rounded-lg p-2 text-slate-500 hover:bg-white"
-          >
-            <CircleHelp size={17} />
-          </button>
-
-          <button
-            onClick={openAddCustomer}
-            className="flex items-center gap-2 rounded-lg bg-[#ff6b1a] px-4 py-2.5 text-xs font-bold text-white hover:bg-orange-600"
+            type="button"
+            onClick={openCreateCustomer}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#f56b16] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#e85e0c]"
           >
             <Plus size={15} />
             Add Customer
@@ -657,104 +532,146 @@ export default function Customers() {
         </div>
       </div>
 
-      {/* -------------------------------- */}
-      {/* NOTIFICATION */}
-      {/* -------------------------------- */}
+      {/* STATISTICS */}
+      <CustomerStats customers={customers} />
 
-      {notification && (
-        <div
-          role="status"
-          className={`flex items-center justify-between rounded-lg border p-3 text-xs ${
-            notification.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            {notification.type === "success" ? (
-              <CheckCircle2 size={15} />
-            ) : (
-              <AlertCircle size={15} />
-            )}
-            {notification.message}
-          </span>
+      {/* SEARCH AND FILTER */}
+      <div className="mb-3 mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-extrabold text-[#10243b]">
+            Customer Directory
+          </h2>
 
-          <button onClick={() => setNotification(null)}>
-            <X size={14} />
+          <p className="mt-1 text-[10px] text-slate-500">
+            {filteredCustomers.length.toLocaleString()} matching customer
+            {filteredCustomers.length === 1 ? "" : "s"}
+          </p>
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="relative min-w-[190px] flex-1 sm:w-[250px] sm:flex-none">
+            <Search
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name, email, phone, vehicle..."
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs outline-none focus:border-orange-400"
+            />
+          </div>
+
+          <select
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-orange-400"
+          >
+            <option value="all">All Customers</option>
+            <option value="individual">Individual</option>
+            <option value="enterprise">Enterprise</option>
+            <option value="vip">VIP</option>
+            <option value="platinum">Platinum</option>
+            <option value="gold">Gold</option>
+            <option value="standard">Standard</option>
+          </select>
+        </div>
+      </div>
+
+      {/* ERROR */}
+      {loadError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
+          <div className="flex items-center gap-2 text-xs text-red-700">
+            <AlertCircle size={16} />
+            {loadError}
+          </div>
+
+          <button
+            type="button"
+            onClick={loadCustomers}
+            className="text-xs font-bold text-red-700 underline"
+          >
+            Try again
           </button>
         </div>
       )}
 
-      {/* -------------------------------- */}
-      {/* STATISTICS */}
-      {/* -------------------------------- */}
-
-      <CustomerStats customers={customers} />
-
-      {/* -------------------------------- */}
-      {/* CUSTOMER FILTER */}
-      {/* -------------------------------- */}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-extrabold text-[#10243b]">
-            Customer Management
-          </h2>
-
-          <p className="mt-1 text-[10px] text-slate-500">
-            Manage customer accounts, vehicles and loyalty programs.
-          </p>
-        </div>
-
-        <select
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-orange-400"
-        >
-          <option value="all">All Customers</option>
-          <option value="Platinum">Platinum</option>
-          <option value="Gold">Gold</option>
-          <option value="Standard">Standard</option>
-          <option value="Enterprise">Enterprise</option>
-          <option value="VIP">VIP</option>
-        </select>
-      </div>
-
-      {/* -------------------------------- */}
-      {/* CUSTOMER LIST + INSPECTOR */}
-      {/* -------------------------------- */}
-
-      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[1.35fr_0.9fr]">
-
-        {/* LEFT: CUSTOMER TABLE */}
+      {/* MAIN CONTENT */}
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.95fr)]">
+        {/* CUSTOMER LIST */}
         <div className="min-w-0">
           {loading ? (
             <div className="flex min-h-[400px] items-center justify-center rounded-xl border border-slate-200 bg-white">
-              <LoaderCircle
-                size={28}
-                className="animate-spin text-orange-500"
-              />
+              <div className="text-center">
+                <LoaderCircle
+                  size={28}
+                  className="mx-auto animate-spin text-orange-500"
+                />
+
+                <p className="mt-3 text-xs font-semibold text-slate-600">
+                  Loading customer records...
+                </p>
+              </div>
+            </div>
+          ) : customers.length === 0 ? (
+            <div className="flex min-h-[400px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-6 text-center">
+              <Users size={35} className="text-slate-300" />
+
+              <h3 className="mt-3 text-sm font-bold text-slate-700">
+                No customers found
+              </h3>
+
+              <p className="mt-1 max-w-sm text-xs text-slate-500">
+                Customer records from your database will appear here.
+              </p>
+
+              <button
+                type="button"
+                onClick={openCreateCustomer}
+                className="mt-4 rounded-lg bg-[#f56b16] px-4 py-2 text-xs font-bold text-white"
+              >
+                Add Customer
+              </button>
+            </div>
+          ) : filteredCustomers.length === 0 ? (
+            <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-6 text-center">
+              <Search size={30} className="text-slate-300" />
+
+              <p className="mt-3 text-sm font-bold text-slate-700">
+                No matching customers
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setFilter("all");
+                }}
+                className="mt-2 text-xs font-bold text-orange-600"
+              >
+                Clear filters
+              </button>
             </div>
           ) : (
             <CustomerList
               customers={visibleCustomers}
-              selectedCustomer={selectedCustomer}
-              onSelect={selectCustomer}
+              selectedCustomerId={selectedCustomerId}
               selectedIds={selectedIds}
-              onToggleSelect={toggleCustomer}
-              onSelectAll={toggleSelectAll}
+              onSelect={selectCustomer}
+              onToggle={toggleCustomer}
+              onToggleAll={toggleAllVisible}
               page={page}
               pageSize={pageSize}
               total={filteredCustomers.length}
+              totalPages={totalPages}
               onPageChange={setPage}
             />
           )}
         </div>
 
-        {/* RIGHT: CUSTOMER INSPECTOR */}
+        {/* CUSTOMER INSPECTOR */}
         <div className="min-w-0">
           <CustomerInspector
             customer={selectedCustomer}
@@ -771,7 +688,10 @@ export default function Customers() {
       {/* CUSTOMER MODAL */}
       <CustomerModal
         isOpen={showCustomerModal}
-        onClose={() => setShowCustomerModal(false)}
+        onClose={() => {
+          setShowCustomerModal(false);
+          setEditingCustomer(null);
+        }}
         customer={editingCustomer}
         onSave={handleSaveCustomer}
       />
@@ -792,6 +712,7 @@ export default function Customers() {
         onSave={handleCreateBooking}
       />
 
+      {/* ACTION INDICATOR */}
       {actionLoading && (
         <div className="fixed bottom-5 right-5 z-[200] flex items-center gap-2 rounded-lg bg-[#10243b] px-4 py-3 text-xs font-semibold text-white shadow-xl">
           <LoaderCircle size={15} className="animate-spin" />

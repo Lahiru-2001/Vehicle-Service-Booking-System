@@ -60,20 +60,18 @@ export default function BookingFilters({
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold transition ${
-              activeTab === tab
-                ? "bg-[#102b43] text-white"
-                : "text-slate-500 hover:bg-slate-100"
-            }`}
+            className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold transition ${activeTab === tab
+              ? "bg-[#102b43] text-white"
+              : "text-slate-500 hover:bg-slate-100"
+              }`}
           >
             {tab}
 
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[9px] ${
-                activeTab === tab
-                  ? "bg-orange-500 text-white"
-                  : "bg-slate-100 text-slate-600"
-              }`}
+              className={`rounded-full px-1.5 py-0.5 text-[9px] ${activeTab === tab
+                ? "bg-orange-500 text-white"
+                : "bg-slate-100 text-slate-600"
+                }`}
             >
               {counts[tab] ?? 0}
             </span>

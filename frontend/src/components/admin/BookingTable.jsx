@@ -136,11 +136,10 @@ export default function BookingTable({
                 <tr
                   key={booking.id}
                   onClick={() => setSelectedBooking(booking)}
-                  className={`cursor-pointer transition hover:bg-orange-50/50 ${
-                    isSelected
-                      ? "bg-amber-50/70"
-                      : "bg-white"
-                  }`}
+                  className={`cursor-pointer transition hover:bg-orange-50/50 ${isSelected
+                    ? "bg-amber-50/70"
+                    : "bg-white"
+                    }`}
                 >
                   {/* CHECKBOX */}
                   <td className="border-l-2 border-transparent px-3 py-4"
@@ -224,21 +223,19 @@ export default function BookingTable({
                       {booking.bay}
                     </p>
 
-                    <p className={`mt-1 text-[8px] ${
-                      booking.technician === "Unassigned"
-                        ? "text-orange-600"
-                        : "text-slate-400"
-                    }`}>
+                    <p className={`mt-1 text-[8px] ${booking.technician === "Unassigned"
+                      ? "text-orange-600"
+                      : "text-slate-400"
+                      }`}>
                       {booking.technician}
                     </p>
                   </td>
 
                   {/* STATUS */}
                   <td className="px-2 py-4">
-                    <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[8px] font-bold ${
-                      statusStyles[booking.status] ||
+                    <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[8px] font-bold ${statusStyles[booking.status] ||
                       "border-slate-200 bg-slate-50 text-slate-600"
-                    }`}>
+                      }`}>
                       {booking.status === "PENDING APPROVAL"
                         ? "PENDING"
                         : booking.status}
@@ -346,11 +343,10 @@ export default function BookingTable({
               <button
                 key={p}
                 onClick={() => setPage(p)}
-                className={`rounded border px-2.5 py-1.5 text-[9px] ${
-                  page === p
-                    ? "border-[#102b43] bg-[#102b43] text-white"
-                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                }`}
+                className={`rounded border px-2.5 py-1.5 text-[9px] ${page === p
+                  ? "border-[#102b43] bg-[#102b43] text-white"
+                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                  }`}
               >
                 {p}
               </button>

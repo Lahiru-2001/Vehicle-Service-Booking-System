@@ -53,13 +53,12 @@ export default function AdminStatCard({ stat }) {
         </h2>
 
         <span
-          className={`rounded-full px-2 py-1 text-[9px] font-bold ${
-            stat.color === "orange"
-              ? "bg-orange-50 text-orange-600"
-              : stat.color === "green"
-                ? "bg-green-50 text-green-600"
-                : "bg-green-50 text-green-600"
-          }`}
+          className={`rounded-full px-2 py-1 text-[9px] font-bold ${stat.color === "orange"
+            ? "bg-orange-50 text-orange-600"
+            : stat.color === "green"
+              ? "bg-green-50 text-green-600"
+              : "bg-green-50 text-green-600"
+            }`}
         >
           {stat.change}
         </span>

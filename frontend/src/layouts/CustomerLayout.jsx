@@ -1,25 +1,38 @@
+
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
+import { Menu } from "lucide-react";
 
-import CustomerSidebar from "../components/customer/CustomerSidebar.jsx";
-import CustomerTopbar from "../components/customer/CustomerTopbar.jsx";
-import CustomerFooter from "../components/customer/CustomerFooter.jsx";
+import CustomerSidebar from "../components/customer/CustomerSidebar";
+import CustomerTopbar from "../components/customer/CustomerTopbar";
 
 export default function CustomerLayout() {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#f7f8fd] text-[#102338]">
-      <CustomerSidebar />
+    <div className="min-h-screen bg-[#f5f7fb]">
+      <CustomerSidebar
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+      />
 
-      <div className="flex min-h-screen flex-col lg:ml-[212px]">
-        <CustomerTopbar onSearch={setSearchTerm} />
+      <div className="min-h-screen lg:ml-[190px]">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="absolute left-3 top-3 z-40 rounded-md p-1.5 text-slate-700 hover:bg-slate-100 lg:hidden"
+            aria-label="Open navigation"
+          >
+            <Menu size={20} />
+          </button>
 
-        <main className="flex-1">
-          <Outlet context={{ searchTerm }} />
+          <CustomerTopbar />
+        </div>
+
+        <main>
+          <Outlet />
         </main>
-
-        <CustomerFooter />
       </div>
     </div>
   );

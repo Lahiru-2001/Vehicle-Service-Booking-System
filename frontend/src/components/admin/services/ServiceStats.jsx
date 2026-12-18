@@ -19,18 +19,18 @@ export default function ServiceStats({ categories, packages }) {
 
   const totalLabor = packages.length
     ? packages.reduce(
-        (sum, item) => sum + Number(item.baseLaborCost || 0),
-        0
-      ) / packages.length
+      (sum, item) => sum + Number(item.baseLaborCost || 0),
+      0
+    ) / packages.length
     : 0;
 
   const averageDuration = activePackages.length
     ? Math.round(
-        activePackages.reduce(
-          (sum, item) => sum + Number(item.duration || 0),
-          0
-        ) / activePackages.length
-      )
+      activePackages.reduce(
+        (sum, item) => sum + Number(item.duration || 0),
+        0
+      ) / activePackages.length
+    )
     : 0;
 
   const mostBooked = packages[0];
@@ -98,11 +98,10 @@ export default function ServiceStats({ categories, packages }) {
 
             <div className="mt-4 flex flex-wrap items-baseline gap-2">
               <h2
-                className={`font-extrabold text-[#10243b] ${
-                  stat.title === "MOST BOOKED PACKAGE"
-                    ? "text-sm leading-6"
-                    : "text-2xl"
-                }`}
+                className={`font-extrabold text-[#10243b] ${stat.title === "MOST BOOKED PACKAGE"
+                  ? "text-sm leading-6"
+                  : "text-2xl"
+                  }`}
               >
                 {stat.value}
               </h2>

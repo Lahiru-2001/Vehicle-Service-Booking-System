@@ -116,9 +116,8 @@ export default function ServicePackagesTable({
                   <td className="px-5 py-5">
                     <div className="flex min-w-[270px] items-start gap-3">
                       <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
-                          colorMap[category.color]
-                        }`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${colorMap[category.color]
+                          }`}
                       >
                         <Icon size={18} />
                       </div>
@@ -193,11 +192,10 @@ export default function ServicePackagesTable({
                   <td className="px-3 py-5">
                     <button
                       onClick={() => onToggleStatus(category.id)}
-                      className={`rounded-full px-3 py-1 text-[9px] font-bold ${
-                        category.status === "Active"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
+                      className={`rounded-full px-3 py-1 text-[9px] font-bold ${category.status === "Active"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-100 text-slate-500"
+                        }`}
                     >
                       {category.status}
                     </button>
@@ -281,11 +279,10 @@ export default function ServicePackagesTable({
               <button
                 key={number}
                 onClick={() => setPage(number)}
-                className={`rounded border px-3 py-1.5 text-[10px] ${
-                  page === number
-                    ? "border-[#10243b] bg-[#10243b] text-white"
-                    : "border-slate-200 bg-white text-slate-600"
-                }`}
+                className={`rounded border px-3 py-1.5 text-[10px] ${page === number
+                  ? "border-[#10243b] bg-[#10243b] text-white"
+                  : "border-slate-200 bg-white text-slate-600"
+                  }`}
               >
                 {number}
               </button>

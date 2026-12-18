@@ -5,68 +5,95 @@ import {
   CarFront,
   Trophy,
   Wallet,
-  TrendingUp,
 } from "lucide-react";
 
-import { formatMoney } from "../../../data/customerData";
+const formatMoney = (value) =>
+  new Intl.NumberFormat("en-LK", {
+    style: "currency",
+    currency: "LKR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value || 0));
 
-export default function CustomerStats({ customers }) {
+export default function CustomerStats({ customers = [] }) {
+  const totalCustomers = customers.length;
+
   const totalVehicles = customers.reduce(
-    (sum, customer) => sum + Number(customer.activeVehicles || 0),
+    (sum, customer) =>
+      sum + (customer.vehicles?.length || 0),
     0
   );
 
-  const enterpriseCount = customers.filter(
-    (customer) => customer.tier === "Enterprise"
-  ).length;
+  const enterpriseCount = customers.filter((customer) => {
+    const type = String(
+      customer.customerType || customer.tier || ""
+    ).toLowerCase();
 
-  const vipCount = customers.filter(
-    (customer) => ["Platinum", "VIP"].includes(customer.tier)
-  ).length;
+    return ["enterprise", "fleet", "commercial"].includes(type);
+  }).length;
 
-  const averageLTV = customers.length
-    ? customers.reduce(
-        (sum, customer) => sum + Number(customer.lifetimeSpend || 0),
-        0
-      ) / customers.length
-    : 0;
+  const vipCount = customers.filter((customer) => {
+    const tier = String(customer.tier || "").toLowerCase();
+
+    return ["vip", "platinum"].includes(tier);
+  }).length;
+
+  const customersWithLTV = customers.filter(
+    (customer) =>
+      Number.isFinite(Number(customer.lifetimeSpend)) &&
+      customer.lifetimeSpend !== undefined &&
+      customer.lifetimeSpend !== null
+  );
+
+  const averageLTV = customersWithLTV.length
+    ? customersWithLTV.reduce(
+      (sum, customer) =>
+        sum + Number(customer.lifetimeSpend || 0),
+      0
+    ) / customersWithLTV.length
+    : null;
 
   const stats = [
     {
       title: "Total Registered",
-      value: "1,248",
+      value: totalCustomers.toLocaleString(),
+      description: "Registered customer accounts",
       icon: Users,
       color: "blue",
-      description: "Customer accounts",
-      trend: "12% this month",
     },
     {
       title: "Fleet & Enterprise",
-      value: "42",
+      value: enterpriseCount.toLocaleString(),
+      description: "Classified commercial accounts",
       icon: Truck,
       color: "indigo",
-      description: "Active commercial accounts",
     },
     {
       title: "Vehicles in System",
-      value: "2,890",
+      value: totalVehicles.toLocaleString(),
+      description: "Registered customer vehicles",
       icon: CarFront,
       color: "amber",
-      description: "Tracked OBD-II Telemetry",
     },
     {
       title: "VIP / Platinum Tier",
-      value: "315",
+      value: vipCount.toLocaleString(),
+      description: "VIP and Platinum customers",
       icon: Trophy,
       color: "purple",
-      description: "Top Tier Loyalty Program",
     },
     {
       title: "Average Customer LTV",
-      value: formatMoney(averageLTV || 60000),
+      value:
+        averageLTV === null
+          ? "Not available"
+          : formatMoney(averageLTV),
+      description:
+        averageLTV === null
+          ? "Lifetime spend data not stored"
+          : "Average recorded lifetime spend",
       icon: Wallet,
       color: "green",
-      description: "Avg 4.8 visits / year",
     },
   ];
 
@@ -98,20 +125,13 @@ export default function CustomerStats({ customers }) {
               </div>
             </div>
 
-            <h2 className="mt-4 truncate text-2xl font-extrabold tracking-tight text-[#10243b]">
+            <h2 className="mt-4 truncate text-xl font-extrabold tracking-tight text-[#10243b]">
               {stat.value}
             </h2>
 
-            {stat.trend ? (
-              <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
-                <TrendingUp size={12} />
-                {stat.trend}
-              </p>
-            ) : (
-              <p className="mt-1 text-[10px] text-slate-500">
-                {stat.description}
-              </p>
-            )}
+            <p className="mt-1 text-[10px] text-slate-500">
+              {stat.description}
+            </p>
           </div>
         );
       })}

@@ -1,537 +1,723 @@
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import {
-  Settings2,
-  Download,
-  X,
-  CalendarClock,
-  AlertCircle,
-  CheckCircle2,
   CalendarDays,
   ClipboardList,
+  Clock3,
   Wrench,
-  Clock,
-  CheckCircle,
+  CheckCircle2,
   XCircle,
   Search,
+  Download,
+  Eye,
+  RefreshCw,
+  X,
+  CarFront,
+  UserRound,
+  Mail,
+  Phone,
+  Gauge,
+  CalendarClock,
+  Package,
+  AlertCircle,
 } from "lucide-react";
 
 import api from "../../api/client";
 
-import {
-  initialBookings,
-  bookingTabs,
-} from "../../data/adminBookingsData";
+const PAGE_SIZE = 8;
 
-import BookingStatCard from "../../components/admin/BookingStatCard";
-import BookingFilters from "../../components/admin/BookingFilters";
-import BookingTable from "../../components/admin/BookingTable";
-import BookingDetailsPanel from "../../components/admin/BookingDetailsPanel";
+const EMPTY_STATS = {
+  totalBookings: 0,
+  pendingReview: 0,
+  scheduledToday: 0,
+  inService: 0,
+  completedToday: 0,
+  cancelledRejected: 0,
+};
 
-const PAGE_SIZE = 6;
+const TABS = [
+  "All Bookings",
+  "Pending",
+  "Confirmed",
+  "In Progress",
+  "Completed",
+  "Rejected / Cancelled",
+];
 
-const initialStats = [
+const STATUS_STYLES = {
+  Pending: "bg-orange-50 text-orange-700 border-orange-200",
+  Confirmed: "bg-blue-50 text-blue-700 border-blue-200",
+  "In Progress": "bg-purple-50 text-purple-700 border-purple-200",
+  Completed: "bg-green-50 text-green-700 border-green-200",
+  Rejected: "bg-red-50 text-red-700 border-red-200",
+  Cancelled: "bg-slate-100 text-slate-600 border-slate-200",
+};
+
+const STAT_CARDS = [
   {
+    key: "totalBookings",
     title: "TOTAL BOOKINGS",
-    value: "148",
-    subtitle: "All time records",
+    subtitle: "All booking records",
     badge: "All bookings",
-    icon: "bookings",
+    icon: CalendarDays,
     color: "blue",
   },
   {
+    key: "pendingReview",
     title: "PENDING REVIEW",
-    value: "8",
-    subtitle: "Requires attention",
-    badge: "Action Needed",
-    icon: "pending",
+    subtitle: "Requires admin attention",
+    badge: "Action needed",
+    icon: ClipboardList,
     color: "orange",
   },
   {
+    key: "scheduledToday",
     title: "SCHEDULED TODAY",
-    value: "24",
-    subtitle: "Appointments confirmed",
-    badge: "Bay Assigned",
-    icon: "scheduled",
+    subtitle: "Confirmed appointments",
+    badge: "Today's schedule",
+    icon: CalendarClock,
     color: "blue",
   },
   {
+    key: "inService",
     title: "IN SERVICE",
-    value: "6",
-    subtitle: "Vehicles in workshop",
-    badge: "Bays 1-6 Live",
-    icon: "service",
+    subtitle: "Currently in workshop",
+    badge: "In progress",
+    icon: Wrench,
     color: "purple",
   },
   {
+    key: "completedToday",
     title: "COMPLETED TODAY",
-    value: "18",
-    subtitle: "Successfully completed",
-    badge: "100% On-Time",
-    icon: "completed",
+    subtitle: "Completed appointments",
+    badge: "Today's completed",
+    icon: CheckCircle2,
     color: "green",
   },
   {
+    key: "cancelledRejected",
     title: "CANCELLED / REJECTED",
-    value: "3",
-    subtitle: "Last 7 days",
-    badge: "Last 7 Days",
-    icon: "cancelled",
+    subtitle: "Last seven days",
+    badge: "Last 7 days",
+    icon: XCircle,
     color: "red",
   },
 ];
 
-const statusForTab = {
-  "Pending Approval": ["PENDING APPROVAL"],
-  "Approved / Scheduled": ["APPROVED / SCHEDULED"],
-  "In Progress": ["IN-PROGRESS", "FINAL CHECK"],
-  Completed: ["COMPLETED"],
-  "Rejected / Cancelled": ["REJECTED", "CANCELLED"],
+const STAT_COLORS = {
+  blue: "bg-blue-50 text-blue-600",
+  orange: "bg-orange-50 text-orange-600",
+  purple: "bg-purple-50 text-purple-600",
+  green: "bg-emerald-50 text-emerald-600",
+  red: "bg-red-50 text-red-600",
 };
 
-export default function Bookings() {
-  const [bookings, setBookings] = useState(initialBookings);
+function getCustomerName(customer) {
+  if (!customer) return "Unknown customer";
 
-  const [selectedBooking, setSelectedBooking] = useState(
-    initialBookings[0]
+  return (
+    customer.fullName ||
+    [customer.firstName, customer.lastName].filter(Boolean).join(" ") ||
+    "Unknown customer"
   );
+}
 
-  const [selectedIds, setSelectedIds] = useState([
-    initialBookings[0].id,
-  ]);
+function getVehicleName(vehicle) {
+  if (!vehicle) return "Vehicle unavailable";
 
-  const [activeTab, setActiveTab] = useState("Pending Approval");
+  return [vehicle.make, vehicle.model].filter(Boolean).join(" ") ||
+    vehicle.model ||
+    "Vehicle";
+}
+
+function getBookingPackages(booking) {
+  return Array.isArray(booking.services) ? booking.services : [];
+}
+
+function getPackageName(item) {
+  return (
+    item?.packageName ||
+    item?.servicePackage?.name ||
+    "Service package"
+  );
+}
+
+function getCategoryName(item) {
+  return (
+    item?.servicePackage?.category?.name ||
+    item?.category?.name ||
+    "Uncategorized"
+  );
+}
+
+function getBayType(item) {
+  return (
+    item?.servicePackage?.bayType ||
+    item?.servicePackage?.category?.bayType ||
+    "Not assigned"
+  );
+}
+
+function getBookingAmount(booking) {
+  return Number(
+    booking.estimatedTotal ??
+    booking.laborSubtotal ??
+    0
+  );
+}
+
+function formatCurrency(value) {
+  return `Rs. ${Number(value || 0).toLocaleString("en-LK", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function formatDate(value) {
+  if (!value) return "Not scheduled";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Invalid date";
+
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatTime(value) {
+  if (!value) return "Time not selected";
+
+  if (/am|pm/i.test(value)) return value;
+
+  const match = String(value).match(/^(\d{1,2}):(\d{2})$/);
+
+  if (!match) return value;
+
+  const date = new Date();
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+
+  return date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getBookingReference(booking) {
+  return booking.bookingId || String(booking._id || "").slice(-8).toUpperCase();
+}
+
+function StatCard({ stat, value }) {
+  const Icon = stat.icon;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <p className="max-w-[130px] text-[9px] font-bold leading-4 tracking-wider text-slate-500">
+          {stat.title}
+        </p>
+
+        <div className={`rounded-lg p-2 ${STAT_COLORS[stat.color]}`}>
+          <Icon size={17} />
+        </div>
+      </div>
+
+      <h2 className="mt-2 text-2xl font-extrabold text-[#172c43]">
+        {value}
+      </h2>
+
+      <span className={`mt-2 inline-flex rounded-md px-2 py-1 text-[8px] font-bold ${STAT_COLORS[stat.color]}`}>
+        {stat.badge}
+      </span>
+
+      <p className="mt-2 text-[9px] text-slate-400">
+        {stat.subtitle}
+      </p>
+    </div>
+  );
+}
+
+function StatusBadge({ status }) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-[9px] font-bold ${STATUS_STYLES[status] || "border-slate-200 bg-slate-50 text-slate-600"
+      }`}>
+      {status || "Unknown"}
+    </span>
+  );
+}
+
+function BookingDetails({ booking, onClose, onAccept, onReject, busyId }) {
+  if (!booking) return null;
+
+  const customer = booking.customer;
+  const vehicle = booking.vehicle;
+  const packages = getBookingPackages(booking);
+  const isPending = booking.status === "Pending";
+  const isBusy = busyId === booking._id;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex justify-end bg-slate-950/50">
+      <aside className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-white shadow-2xl">
+        <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-lg font-extrabold text-[#172c43]">
+              Booking Details
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Reference: {getBookingReference(booking)}
+            </p>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+            aria-label="Close booking details"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-bold text-slate-500">
+              BOOKING STATUS
+            </span>
+            <StatusBadge status={booking.status} />
+          </div>
+
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="mb-3 flex items-center gap-2 text-xs font-extrabold text-[#172c43]">
+              <UserRound size={15} /> CUSTOMER DETAILS
+            </h3>
+
+            <p className="font-bold text-slate-800">
+              {getCustomerName(customer)}
+            </p>
+
+            <p className="mt-2 flex items-center gap-2 text-xs text-slate-500">
+              <Mail size={13} />
+              {customer?.email || "Email unavailable"}
+            </p>
+
+            <p className="mt-2 flex items-center gap-2 text-xs text-slate-500">
+              <Phone size={13} />
+              {customer?.phone || "Phone unavailable"}
+            </p>
+
+            <p className="mt-2 text-[10px] text-slate-400">
+              Customer ID: {customer?.customerId || "Not available"}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="mb-3 flex items-center gap-2 text-xs font-extrabold text-[#172c43]">
+              <CarFront size={15} /> VEHICLE DETAILS
+            </h3>
+
+            <p className="font-bold text-slate-800">
+              {getVehicleName(vehicle)}
+            </p>
+
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <DetailItem
+                label="Registration / Plate"
+                value={vehicle?.registrationNumber}
+              />
+              <DetailItem
+                label="Vehicle ID"
+                value={vehicle?.vehicleId}
+              />
+              <DetailItem
+                label="Manufacturing Year"
+                value={vehicle?.manufacturingYear}
+              />
+              <DetailItem
+                label="Odometer"
+                value={
+                  vehicle?.currentOdometer != null
+                    ? `${vehicle.currentOdometer.toLocaleString()} km`
+                    : "Not available"
+                }
+              />
+              <DetailItem label="VIN" value={vehicle?.vin} />
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="mb-3 flex items-center gap-2 text-xs font-extrabold text-[#172c43]">
+              <Package size={15} /> SERVICE PACKAGES
+            </h3>
+
+            <div className="space-y-3">
+              {packages.map((item, index) => (
+                <div key={`${item.servicePackage?._id || item.sku || index}`} className="rounded-lg bg-slate-50 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        {getPackageName(item)}
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        SKU: {item.sku || item.servicePackage?.sku || "N/A"}
+                      </p>
+                    </div>
+                    <p className="whitespace-nowrap text-xs font-bold text-slate-700">
+                      {formatCurrency(item.laborCost ?? item.servicePackage?.baseLaborCost)}
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap gap-2 text-[9px] text-slate-500">
+                    <span>{getCategoryName(item)}</span>
+                    <span>•</span>
+                    <span>Bay: {getBayType(item)}</span>
+                    <span>•</span>
+                    <span>{item.duration ?? item.servicePackage?.duration ?? "N/A"} min</span>
+                  </div>
+                </div>
+              ))}
+
+              {packages.length === 0 && (
+                <p className="text-xs text-slate-400">
+                  No service packages recorded.
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="mb-3 flex items-center gap-2 text-xs font-extrabold text-[#172c43]">
+              <CalendarDays size={15} /> APPOINTMENT DETAILS
+            </h3>
+
+            <div className="grid grid-cols-2 gap-3">
+              <DetailItem
+                label="Appointment Date"
+                value={formatDate(booking.appointmentDate)}
+              />
+              <DetailItem
+                label="Appointment Time"
+                value={formatTime(booking.timeSlot)}
+              />
+              <DetailItem
+                label="Bay Type"
+                value={[...new Set(packages.map(getBayType))].join(", ")}
+              />
+              <DetailItem
+                label="Booking Created"
+                value={formatDate(booking.createdAt)}
+              />
+            </div>
+
+            <div className="mt-4 border-t border-slate-100 pt-3">
+              <DetailItem
+                label="Customer Notes / Symptoms"
+                value={booking.notes || "No additional notes"}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="mb-3 text-xs font-extrabold text-[#172c43]">
+              BOOKING ESTIMATE
+            </h3>
+
+            <div className="flex justify-between text-xs text-slate-500">
+              <span>Labor subtotal</span>
+              <span>{formatCurrency(booking.laborSubtotal)}</span>
+            </div>
+
+            <div className="mt-2 flex justify-between text-xs text-slate-500">
+              <span>Tax ({booking.taxRate ?? 8}%)</span>
+              <span>{formatCurrency(booking.taxAmount)}</span>
+            </div>
+
+            <div className="mt-3 flex justify-between border-t border-slate-200 pt-3">
+              <span className="text-sm font-extrabold text-slate-800">
+                Estimated total
+              </span>
+              <span className="text-base font-extrabold text-orange-600">
+                {formatCurrency(getBookingAmount(booking))}
+              </span>
+            </div>
+          </section>
+        </div>
+
+        {isPending && (
+          <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50 p-4">
+            <button
+              onClick={() => onReject(booking)}
+              disabled={isBusy}
+              className="flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white py-3 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
+            >
+              <XCircle size={15} />
+              Reject Booking
+            </button>
+
+            <button
+              onClick={() => onAccept(booking)}
+              disabled={isBusy}
+              className="flex items-center justify-center gap-2 rounded-lg bg-[#ff711f] py-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50"
+            >
+              <CheckCircle2 size={15} />
+              Accept Booking
+            </button>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function DetailItem({ label, value }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+        {label}
+      </p>
+      <p className="mt-1 break-words text-xs font-semibold text-slate-700">
+        {value || "Not available"}
+      </p>
+    </div>
+  );
+}
+
+export default function Bookings() {
+  const [bookings, setBookings] = useState([]);
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
 
   const [search, setSearch] = useState("");
-  const [service, setService] = useState("All Services");
-  const [bay, setBay] = useState("All Bays");
-  const [technician, setTechnician] = useState("All Technicians");
-  const [dateRange, setDateRange] = useState("");
-
+  const [activeTab, setActiveTab] = useState("All Bookings");
   const [page, setPage] = useState(1);
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState("success");
+  const [selectedBooking, setSelectedBooking] = useState(null);
 
-  const [rescheduleBooking, setRescheduleBooking] = useState(null);
-  const [newDate, setNewDate] = useState("");
-  const [newTime, setNewTime] = useState("");
+  const fetchBookings = useCallback(async (showToast = false) => {
+    try {
+      setLoading(true);
 
-  const [showSettings, setShowSettings] = useState(false);
+      const response = await api.get("/bookings/admin/all");
 
-  // --------------------------------
-  // STATUS MESSAGE
-  // --------------------------------
+      const data = response.data || {};
+      const records = data.bookings || data.data?.bookings || [];
 
-  const notify = (text, type = "success") => {
-    setMessage(text);
-    setMessageType(type);
-  };
+      setBookings(records);
+      setStats({
+        ...EMPTY_STATS,
+        ...(data.stats || data.data?.stats || {}),
+      });
 
-  // --------------------------------
-  // FILTER BOOKINGS
-  // --------------------------------
+      if (selectedBooking?._id) {
+        const refreshed = records.find(
+          (item) => item._id === selectedBooking._id
+        );
+        setSelectedBooking(refreshed || null);
+      }
+
+      if (showToast) {
+        toast.success("Booking records refreshed.");
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to load bookings. Please check the server."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedBooking?._id]);
+
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
 
   const filteredBookings = useMemo(() => {
     let result = [...bookings];
 
-    if (activeTab !== "All Bookings") {
-      const statuses = statusForTab[activeTab] || [];
-
-      result = result.filter((booking) =>
-        statuses.includes(booking.status)
+    if (activeTab === "Pending") {
+      result = result.filter((item) => item.status === "Pending");
+    } else if (activeTab === "Confirmed") {
+      result = result.filter((item) => item.status === "Confirmed");
+    } else if (activeTab === "In Progress") {
+      result = result.filter((item) => item.status === "In Progress");
+    } else if (activeTab === "Completed") {
+      result = result.filter((item) => item.status === "Completed");
+    } else if (activeTab === "Rejected / Cancelled") {
+      result = result.filter((item) =>
+        ["Rejected", "Cancelled"].includes(item.status)
       );
     }
 
     if (search.trim()) {
-      const query = search.toLowerCase();
+      const query = search.trim().toLowerCase();
 
-      result = result.filter((booking) =>
-        [
-          booking.id,
-          booking.customer,
-          booking.phone,
-          booking.vehicle,
-          booking.plate,
-          booking.service,
+      result = result.filter((booking) => {
+        const customer = getCustomerName(booking.customer);
+        const vehicle = getVehicleName(booking.vehicle);
+        const packageNames = getBookingPackages(booking)
+          .map(getPackageName)
+          .join(" ");
+
+        return [
+          getBookingReference(booking),
+          customer,
+          booking.customer?.email,
+          booking.customer?.phone,
+          vehicle,
+          booking.vehicle?.registrationNumber,
+          packageNames,
+          booking.status,
         ]
+          .filter(Boolean)
           .join(" ")
           .toLowerCase()
-          .includes(query)
-      );
-    }
-
-    if (service !== "All Services") {
-      const searchService = service.toLowerCase();
-
-      result = result.filter((booking) =>
-        booking.service.toLowerCase().includes(
-          searchService.replace(" service", "")
-        )
-      );
-    }
-
-    if (bay !== "All Bays") {
-      result = result.filter((booking) =>
-        booking.bay.toLowerCase().includes(bay.toLowerCase())
-      );
-    }
-
-    if (technician !== "All Technicians") {
-      result = result.filter((booking) =>
-        booking.technician.toLowerCase().includes(
-          technician.toLowerCase()
-        )
-      );
-    }
-
-    if (dateRange) {
-      result = result.filter(
-        (booking) => booking.date === dateRange
-      );
+          .includes(query);
+      });
     }
 
     return result;
-  }, [
-    bookings,
-    activeTab,
-    search,
-    service,
-    bay,
-    technician,
-    dateRange,
-  ]);
+  }, [bookings, activeTab, search]);
 
-  // --------------------------------
-  // TAB COUNTS
-  // --------------------------------
+  const tabCounts = useMemo(() => ({
+    "All Bookings": bookings.length,
+    Pending: bookings.filter((item) => item.status === "Pending").length,
+    Confirmed: bookings.filter((item) => item.status === "Confirmed").length,
+    "In Progress": bookings.filter((item) => item.status === "In Progress").length,
+    Completed: bookings.filter((item) => item.status === "Completed").length,
+    "Rejected / Cancelled": bookings.filter((item) =>
+      ["Rejected", "Cancelled"].includes(item.status)
+    ).length,
+  }), [bookings]);
 
-  const counts = useMemo(() => {
-    return {
-      "All Bookings": bookings.length,
-
-      "Pending Approval": bookings.filter(
-        (b) => b.status === "PENDING APPROVAL"
-      ).length,
-
-      "Approved / Scheduled": bookings.filter(
-        (b) => b.status === "APPROVED / SCHEDULED"
-      ).length,
-
-      "In Progress": bookings.filter(
-        (b) =>
-          b.status === "IN-PROGRESS" ||
-          b.status === "FINAL CHECK"
-      ).length,
-
-      Completed: bookings.filter(
-        (b) => b.status === "COMPLETED"
-      ).length,
-
-      "Rejected / Cancelled": bookings.filter(
-        (b) =>
-          b.status === "REJECTED" ||
-          b.status === "CANCELLED"
-      ).length,
-    };
-  }, [bookings]);
-
-  // --------------------------------
-  // PAGINATION
-  // --------------------------------
-
-  const totalPages = Math.max(
+  const pageCount = Math.max(
     1,
     Math.ceil(filteredBookings.length / PAGE_SIZE)
   );
 
-  const currentPage = Math.min(page, totalPages);
+  const currentPage = Math.min(page, pageCount);
 
   const paginatedBookings = filteredBookings.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
 
-  // --------------------------------
-  // APPROVE BOOKING
-  // --------------------------------
+  const changeStatus = async (booking, status) => {
+    if (!booking?._id || busyId) return;
 
-  const handleApprove = async (id) => {
-    const booking = bookings.find((item) => item.id === id);
+    const action = status === "Confirmed" ? "accept" : "reject";
 
-    if (!booking) return;
-
-    try {
-      // Backend route must support this request.
-      await api.patch(`/bookings/${id}/status`, {
-        status: "APPROVED / SCHEDULED",
-      });
-
-      updateBooking(id, {
-        status: "APPROVED / SCHEDULED",
-      });
-
-      notify(`Booking ${id} approved successfully.`);
-    } catch (error) {
-      if (!error.response) {
-        notify(
-          `Backend unavailable. Booking ${id} was not changed.`,
-          "error"
-        );
-      } else {
-        notify(
-          error.response?.data?.message ||
-            "Unable to approve this booking.",
-          "error"
-        );
-      }
-    }
-  };
-
-  // --------------------------------
-  // REJECT BOOKING
-  // --------------------------------
-
-  const handleReject = async (id) => {
     const confirmed = window.confirm(
-      `Are you sure you want to reject booking ${id}?`
+      `Are you sure you want to ${action} booking ${getBookingReference(booking)}?`
     );
 
     if (!confirmed) return;
 
     try {
-      await api.patch(`/bookings/${id}/status`, {
-        status: "REJECTED",
-      });
+      setBusyId(booking._id);
 
-      updateBooking(id, {
-        status: "REJECTED",
-      });
+      const response = await api.patch(
+        `/bookings/${booking._id}/status`,
+        { status }
+      );
 
-      notify(`Booking ${id} rejected successfully.`);
+      const updatedBooking =
+        response.data?.booking ||
+        response.data?.data?.booking;
+
+      setBookings((previous) =>
+        previous.map((item) =>
+          item._id === booking._id
+            ? updatedBooking || { ...item, status }
+            : item
+        )
+      );
+
+      setSelectedBooking((previous) =>
+        previous?._id === booking._id
+          ? updatedBooking || { ...previous, status }
+          : previous
+      );
+
+      toast.success(
+        response.data?.message ||
+        (status === "Confirmed"
+          ? "Booking accepted successfully."
+          : "Booking rejected successfully.")
+      );
+
+      await fetchBookings();
     } catch (error) {
-      notify(
+      toast.error(
         error.response?.data?.message ||
-          "Unable to reject booking. Check your backend API.",
-        "error"
+        `Unable to ${action} this booking.`
       );
+    } finally {
+      setBusyId(null);
     }
   };
-
-  // --------------------------------
-  // UPDATE BOOKING
-  // --------------------------------
-
-  const updateBooking = (id, changes) => {
-    setBookings((previous) =>
-      previous.map((booking) =>
-        booking.id === id
-          ? { ...booking, ...changes }
-          : booking
-      )
-    );
-
-    setSelectedBooking((previous) =>
-      previous?.id === id
-        ? { ...previous, ...changes }
-        : previous
-    );
-
-    setSelectedIds((previous) =>
-      previous.filter((item) => item !== id)
-    );
-  };
-
-  // --------------------------------
-  // BATCH APPROVAL
-  // --------------------------------
-
-  const handleBatchApprove = async () => {
-    if (selectedIds.length === 0) {
-      notify("Please select bookings first.", "error");
-      return;
-    }
-
-    const pending = bookings.filter(
-      (booking) =>
-        selectedIds.includes(booking.id) &&
-        booking.status === "PENDING APPROVAL"
-    );
-
-    if (pending.length === 0) {
-      notify("No pending bookings selected.", "error");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Approve ${pending.length} selected bookings?`
-    );
-
-    if (!confirmed) return;
-
-    let succeeded = 0;
-
-    for (const booking of pending) {
-      try {
-        await api.patch(
-          `/bookings/${booking.id}/status`,
-          { status: "APPROVED / SCHEDULED" }
-        );
-
-        updateBooking(booking.id, {
-          status: "APPROVED / SCHEDULED",
-        });
-
-        succeeded++;
-      } catch (error) {
-        console.error(
-          `Failed to approve ${booking.id}`,
-          error
-        );
-      }
-    }
-
-    notify(
-      `${succeeded} of ${pending.length} bookings approved.`,
-      succeeded === pending.length ? "success" : "error"
-    );
-  };
-
-  // --------------------------------
-  // BAY AND TECHNICIAN ALLOCATION
-  // --------------------------------
-
-  const handleAssign = async (id, selectedBay, selectedTech) => {
-    try {
-      await api.patch(`/bookings/${id}/allocation`, {
-        bay: selectedBay,
-        technician: selectedTech,
-      });
-
-      updateBooking(id, {
-        bay: selectedBay,
-        technician: selectedTech,
-      });
-
-      notify("Workshop resources allocated successfully.");
-    } catch (error) {
-      notify(
-        error.response?.data?.message ||
-          "Unable to save allocation. Check your backend API.",
-        "error"
-      );
-    }
-  };
-
-  // --------------------------------
-  // RESCHEDULE
-  // --------------------------------
-
-  const openReschedule = (booking) => {
-    setNewDate(booking.date);
-    setNewTime(booking.time);
-    setRescheduleBooking(booking);
-  };
-
-  const saveReschedule = async (event) => {
-    event.preventDefault();
-
-    if (!rescheduleBooking || !newDate || !newTime) {
-      return;
-    }
-
-    try {
-      await api.patch(
-        `/bookings/${rescheduleBooking.id}/reschedule`,
-        {
-          date: newDate,
-          time: newTime,
-        }
-      );
-
-      updateBooking(rescheduleBooking.id, {
-        date: newDate,
-        time: newTime,
-      });
-
-      notify("Booking rescheduled successfully.");
-      setRescheduleBooking(null);
-    } catch (error) {
-      notify(
-        error.response?.data?.message ||
-          "Unable to reschedule booking. Check your backend API.",
-        "error"
-      );
-    }
-  };
-
-  // --------------------------------
-  // EXPORT CSV
-  // --------------------------------
 
   const handleExport = () => {
+    if (filteredBookings.length === 0) {
+      toast.error("There are no bookings to export.");
+      return;
+    }
+
     const headers = [
       "Booking ID",
       "Customer",
+      "Email",
       "Phone",
       "Vehicle",
-      "Plate",
-      "Service",
-      "Bay",
-      "Technician",
-      "Date",
-      "Time",
-      "Amount",
+      "Registration Number",
+      "Service Packages",
+      "Appointment Date",
+      "Appointment Time",
+      "Bay Type",
+      "Estimated Total",
       "Status",
     ];
 
     const escapeCSV = (value) =>
       `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-    const rows = filteredBookings.map((b) => [
-      b.id,
-      b.customer,
-      b.phone,
-      b.vehicle,
-      b.plate,
-      b.service,
-      b.bay,
-      b.technician,
-      b.date,
-      b.time,
-      b.amount,
-      b.status,
+    const rows = filteredBookings.map((booking) => [
+      getBookingReference(booking),
+      getCustomerName(booking.customer),
+      booking.customer?.email,
+      booking.customer?.phone,
+      getVehicleName(booking.vehicle),
+      booking.vehicle?.registrationNumber,
+      getBookingPackages(booking).map(getPackageName).join("; "),
+      formatDate(booking.appointmentDate),
+      formatTime(booking.timeSlot),
+      [...new Set(getBookingPackages(booking).map(getBayType))].join("; "),
+      getBookingAmount(booking),
+      booking.status,
     ]);
 
     const csv = [headers, ...rows]
       .map((row) => row.map(escapeCSV).join(","))
       .join("\n");
 
-    const blob = new Blob(
-      ["\uFEFF" + csv],
-      { type: "text/csv;charset=utf-8;" }
-    );
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8;",
+    });
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "autocare-bookings.csv";
+    link.download = "vehicle-service-bookings.csv";
     link.click();
 
     URL.revokeObjectURL(url);
-
-    notify("Booking report exported successfully.");
+    toast.success("Booking report exported successfully.");
   };
 
-  // --------------------------------
-  // STATISTICS
-  // --------------------------------
-
-  const stats = initialStats;
-
   return (
-    <div className="mx-auto w-full max-w-[1800px] space-y-3">
-
+    <div className="mx-auto w-full max-w-[1800px] space-y-4">
       {/* PAGE HEADING */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -540,23 +726,25 @@ export default function Bookings() {
           </h1>
 
           <p className="mt-1 text-[10px] text-slate-500 sm:text-xs">
-            Review, schedule, assign bays, and dispatch vehicle
-            service appointments across workshop bays.
+            Review customer bookings, service packages, vehicles and appointments.
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => setShowSettings(!showSettings)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
+            type="button"
+            onClick={() => fetchBookings(true)}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
-            <Settings2 size={13} />
-            View Settings
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            Refresh
           </button>
 
           <button
+            type="button"
             onClick={handleExport}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
+            className="flex items-center gap-2 rounded-lg bg-[#102b43] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#183d5b]"
           >
             <Download size={13} />
             Export Report
@@ -564,196 +752,281 @@ export default function Bookings() {
         </div>
       </div>
 
-      {/* SETTINGS PANEL */}
-      {showSettings && (
-        <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50 p-3">
-          <div>
-            <p className="text-xs font-bold text-blue-800">
-              Booking Management Settings
-            </p>
-            <p className="mt-1 text-[10px] text-blue-600">
-              Workshop configuration can be managed from the Settings page.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setShowSettings(false)}
-            className="text-blue-700"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
       {/* STATISTICS */}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {stats.map((stat) => (
-          <BookingStatCard key={stat.title} stat={stat} />
+        {STAT_CARDS.map((stat) => (
+          <StatCard
+            key={stat.key}
+            stat={stat}
+            value={stats[stat.key] ?? 0}
+          />
         ))}
       </section>
 
-      {/* FILTERS */}
-      <BookingFilters
-        search={search}
-        setSearch={(value) => {
-          setSearch(value);
-          setPage(1);
-        }}
-        activeTab={activeTab}
-        setActiveTab={(value) => {
-          setActiveTab(value);
-          setPage(1);
-        }}
-        tabs={bookingTabs}
-        counts={counts}
-        service={service}
-        setService={(value) => {
-          setService(value);
-          setPage(1);
-        }}
-        bay={bay}
-        setBay={(value) => {
-          setBay(value);
-          setPage(1);
-        }}
-        technician={technician}
-        setTechnician={(value) => {
-          setTechnician(value);
-          setPage(1);
-        }}
-        dateRange={dateRange}
-        setDateRange={(value) => {
-          setDateRange(value);
-          setPage(1);
-        }}
-        onBatchApprove={handleBatchApprove}
-        onExport={handleExport}
-        selectedCount={selectedIds.length}
-      />
+      {/* SEARCH AND FILTERS */}
+      <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="relative">
+          <Search
+            size={16}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          />
 
-      {/* NOTIFICATION */}
-      {message && (
-        <div
-          role="status"
-          className={`flex items-center justify-between gap-2 rounded-lg border p-3 text-[11px] ${
-            messageType === "success"
-              ? "border-green-200 bg-green-50 text-green-700"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            {messageType === "success" ? (
-              <CheckCircle2 size={15} />
-            ) : (
-              <AlertCircle size={15} />
-            )}
-            {message}
-          </span>
-
-          <button onClick={() => setMessage("")}>
-            <X size={14} />
-          </button>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Search booking ID, customer, email, phone, vehicle plate or package..."
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          />
         </div>
-      )}
 
-      {/* TABLE + DETAILS */}
-      <section className="grid min-w-0 grid-cols-1 items-start gap-3 2xl:grid-cols-[1.65fr_1fr]">
-        <BookingTable
-          bookings={paginatedBookings}
-          selectedBooking={selectedBooking}
-          setSelectedBooking={setSelectedBooking}
-          selectedIds={selectedIds}
-          setSelectedIds={setSelectedIds}
-          onApprove={handleApprove}
-          onReject={handleReject}
-          page={currentPage}
-          setPage={setPage}
-          totalBookings={filteredBookings.length}
-          pageSize={PAGE_SIZE}
-        />
+        <div className="mt-3 flex gap-1 overflow-x-auto border-b border-slate-100 pb-2">
+          {TABS.map((tab) => (
+            <button
+              type="button"
+              key={tab}
+              onClick={() => {
+                setActiveTab(tab);
+                setPage(1);
+              }}
+              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold transition ${activeTab === tab
+                ? "bg-[#102b43] text-white"
+                : "text-slate-500 hover:bg-slate-100"
+                }`}
+            >
+              {tab}
 
-        <BookingDetailsPanel
-          booking={selectedBooking}
-          onClose={() => setSelectedBooking(null)}
-          onApprove={handleApprove}
-          onReject={handleReject}
-          onAssign={handleAssign}
-          onReschedule={openReschedule}
-        />
+              <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${activeTab === tab
+                ? "bg-orange-500 text-white"
+                : "bg-slate-100 text-slate-600"
+                }`}>
+                {tabCounts[tab] ?? 0}
+              </span>
+            </button>
+          ))}
+        </div>
       </section>
 
-      {/* RESCHEDULE MODAL */}
-      {rescheduleBooking && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-[#172c43]">
-                Reschedule Booking
-              </h2>
+      {/* BOOKINGS TABLE */}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#172c43]">
+              Service Bookings
+            </h2>
+            <p className="mt-1 text-[10px] text-slate-400">
+              Booking records retrieved from MongoDB
+            </p>
+          </div>
 
-              <button
-                onClick={() => setRescheduleBooking(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X size={18} />
-              </button>
-            </div>
+          <span className="text-[10px] font-semibold text-slate-500">
+            {filteredBookings.length} record(s)
+          </span>
+        </div>
 
-            <p className="mt-2 text-xs text-slate-500">
-              Booking Reference: #{rescheduleBooking.id}
+        {loading ? (
+          <div className="flex min-h-[260px] items-center justify-center gap-2 text-xs text-slate-500">
+            <RefreshCw size={16} className="animate-spin" />
+            Loading bookings...
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1050px] border-collapse text-left">
+              <thead className="bg-slate-50">
+                <tr className="text-[9px] font-extrabold uppercase tracking-wide text-slate-500">
+                  <th className="px-4 py-3">Booking ID</th>
+                  <th className="px-4 py-3">Customer & Contact</th>
+                  <th className="px-4 py-3">Vehicle & Plate</th>
+                  <th className="px-4 py-3">Service Package</th>
+                  <th className="px-4 py-3">Scheduled & Bay</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-center">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-100">
+                {paginatedBookings.map((booking) => {
+                  const packages = getBookingPackages(booking);
+                  const isPending = booking.status === "Pending";
+                  const isBusy = busyId === booking._id;
+
+                  return (
+                    <tr key={booking._id} className="align-top transition hover:bg-slate-50/70">
+                      <td className="px-4 py-4">
+                        <p className="text-[10px] font-extrabold text-[#172c43]">
+                          {getBookingReference(booking)}
+                        </p>
+                        <p className="mt-1 text-[9px] text-slate-400">
+                          {formatDate(booking.createdAt)}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <p className="max-w-[180px] text-[10px] font-bold text-slate-800">
+                          {getCustomerName(booking.customer)}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1 text-[9px] text-slate-500">
+                          <Mail size={10} />
+                          {booking.customer?.email || "No email"}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1 text-[9px] text-slate-500">
+                          <Phone size={10} />
+                          {booking.customer?.phone || "No phone"}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <p className="text-[10px] font-bold text-slate-800">
+                          {getVehicleName(booking.vehicle)}
+                        </p>
+                        <p className="mt-1 inline-flex rounded bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">
+                          {booking.vehicle?.registrationNumber || "No plate"}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="max-w-[210px] space-y-2">
+                          {packages.map((item, index) => (
+                            <div key={`${item.servicePackage?._id || item.sku || index}`}>
+                              <p className="text-[10px] font-bold text-slate-800">
+                                {getPackageName(item)}
+                              </p>
+                              <p className="mt-0.5 text-[9px] text-slate-500">
+                                {getCategoryName(item)}
+                              </p>
+                            </div>
+                          ))}
+
+                          <p className="border-t border-slate-100 pt-1 text-[9px] font-bold text-orange-600">
+                            {formatCurrency(getBookingAmount(booking))}
+                          </p>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <p className="flex items-center gap-1 text-[10px] font-semibold text-slate-700">
+                          <CalendarDays size={11} />
+                          {formatDate(booking.appointmentDate)}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1 text-[9px] text-slate-500">
+                          <Clock3 size={11} />
+                          {formatTime(booking.timeSlot)}
+                        </p>
+                        <p className="mt-1 text-[9px] text-slate-500">
+                          Bay: {[...new Set(packages.map(getBayType))].join(", ") || "Not assigned"}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <StatusBadge status={booking.status} />
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            title="View booking details"
+                            onClick={() => setSelectedBooking(booking)}
+                            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
+                          >
+                            <Eye size={14} />
+                          </button>
+
+                          {isPending && (
+                            <>
+                              <button
+                                type="button"
+                                title="Accept booking"
+                                disabled={isBusy}
+                                onClick={() => changeStatus(booking, "Confirmed")}
+                                className="rounded-lg border border-green-200 bg-green-50 p-2 text-green-700 hover:bg-green-100 disabled:opacity-50"
+                              >
+                                <CheckCircle2 size={14} />
+                              </button>
+
+                              <button
+                                type="button"
+                                title="Reject booking"
+                                disabled={isBusy}
+                                onClick={() => changeStatus(booking, "Rejected")}
+                                className="rounded-lg border border-red-200 bg-red-50 p-2 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                              >
+                                <XCircle size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {filteredBookings.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-16 text-center">
+                      <AlertCircle size={25} className="mx-auto text-slate-300" />
+                      <p className="mt-3 text-xs font-bold text-slate-600">
+                        No bookings found
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        There are no records matching your search or selected status.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* PAGINATION */}
+        {!loading && filteredBookings.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
+            <p className="text-[9px] text-slate-500">
+              Showing {(currentPage - 1) * PAGE_SIZE + 1}
+              {" "}to {Math.min(currentPage * PAGE_SIZE, filteredBookings.length)}
+              {" "}of {filteredBookings.length} bookings
             </p>
 
-            <form
-              onSubmit={saveReschedule}
-              className="mt-5 space-y-4"
-            >
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-slate-600">
-                  New Appointment Date
-                </label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+                className="rounded border border-slate-200 px-3 py-1.5 text-[9px] text-slate-600 disabled:opacity-40"
+              >
+                Previous
+              </button>
 
-                <input
-                  type="date"
-                  required
-                  value={newDate}
-                  onChange={(e) => setNewDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-orange-400"
-                />
-              </div>
+              <span className="px-2 text-[9px] font-bold text-slate-600">
+                Page {currentPage} / {pageCount}
+              </span>
 
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-slate-600">
-                  New Appointment Time
-                </label>
-
-                <input
-                  type="time"
-                  required
-                  value={newTime}
-                  onChange={(e) => setNewTime(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-orange-400"
-                />
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRescheduleBooking(null)}
-                  className="flex-1 rounded-lg border border-slate-200 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 rounded-lg bg-[#ff711f] py-2.5 text-xs font-bold text-white hover:bg-orange-600"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </form>
+              <button
+                type="button"
+                disabled={currentPage >= pageCount}
+                onClick={() => setPage((value) => Math.min(pageCount, value + 1))}
+                className="rounded border border-slate-200 px-3 py-1.5 text-[9px] text-slate-600 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
           </div>
-        </div>
+        )}
+      </section>
+
+      {/* DETAILS DRAWER */}
+      {selectedBooking && (
+        <BookingDetails
+          booking={selectedBooking}
+          onClose={() => setSelectedBooking(null)}
+          onAccept={(booking) => changeStatus(booking, "Confirmed")}
+          onReject={(booking) => changeStatus(booking, "Rejected")}
+          busyId={busyId}
+        />
       )}
     </div>
   );

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -29,18 +30,13 @@ import {
   Star,
   Thermometer,
   Truck,
-  Users,
   Wrench,
   X,
-  Zap,
   ClipboardCheck,
 } from 'lucide-react';
 
 import '../../App.css';
-
-// ======================================================
-// API CONFIGURATION
-// ======================================================
+import WORKSHOP_IMAGE from '../../assets/images/Fotografía_de_taller.jpg';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || '/api'
@@ -48,13 +44,6 @@ const API_BASE_URL = (
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=2200&q=85';
-
-const WORKSHOP_IMAGE =
-  'https://images.unsplash.com/photo-1632823471565-1ecdf5c6c2a7?auto=format&fit=crop&w=1200&q=85';
-
-// ======================================================
-// DEFAULT SERVICE DATA
-// ======================================================
 
 const DEFAULT_SERVICES = [
   {
@@ -113,10 +102,6 @@ const DEFAULT_SERVICES = [
   },
 ];
 
-// ======================================================
-// FEATURES
-// ======================================================
-
 const FEATURES = [
   {
     icon: ShieldCheck,
@@ -150,10 +135,6 @@ const FEATURES = [
   },
 ];
 
-// ======================================================
-// BOOKING PROCESS
-// ======================================================
-
 const PROCESS_STEPS = [
   {
     number: '01',
@@ -185,10 +166,6 @@ const PROCESS_STEPS = [
   },
 ];
 
-// ======================================================
-// CUSTOMER TESTIMONIALS
-// ======================================================
-
 const TESTIMONIALS = [
   {
     initials: 'MR',
@@ -214,37 +191,32 @@ const TESTIMONIALS = [
   },
 ];
 
-// ======================================================
-// STATISTICS
-// ======================================================
-
 const STATISTICS = [
   {
-    value: '5,000+',
+    value: 5000,
+    suffix: '+',
     label: 'Vehicles Serviced',
     description: 'Customers supported',
   },
   {
-    value: '10+',
+    value: 10,
+    suffix: '+',
     label: 'Years Experience',
     description: 'Automotive expertise',
   },
   {
-    value: '4.9',
+    value: 4.9,
     suffix: '/5',
     label: 'Customer Rating',
     description: 'Customer satisfaction',
   },
   {
-    value: '98%',
+    value: 98,
+    suffix: '%',
     label: 'Satisfaction Rate',
     description: 'Positive service experiences',
   },
 ];
-
-// ======================================================
-// FOOTER LINKS
-// ======================================================
 
 const FOOTER_GROUPS = [
   {
@@ -278,10 +250,6 @@ const FOOTER_GROUPS = [
     ],
   },
 ];
-
-// ======================================================
-// HELPER FUNCTIONS
-// ======================================================
 
 function formatPrice(price) {
   const numericPrice = Number(price);
@@ -319,10 +287,6 @@ function getServiceIcon(serviceName) {
   return Wrench;
 }
 
-// ======================================================
-// SECTION HEADING
-// ======================================================
-
 function SectionHeading({ eyebrow, title, description }) {
   return (
     <div className="section-heading">
@@ -334,10 +298,6 @@ function SectionHeading({ eyebrow, title, description }) {
     </div>
   );
 }
-
-// ======================================================
-// BRAND LOGO
-// ======================================================
 
 function BrandLogo() {
   return (
@@ -351,9 +311,9 @@ function BrandLogo() {
       </span>
 
       <span className="flex flex-col">
-        <span className="text-[19px] font-extrabold leading-tight tracking-tight">
+        <span className="brand-logo-name text-[19px] font-extrabold leading-tight tracking-tight">
           Auto
-          <span className="text-[#ff6b1a]">Care</span>
+          <span className="brand-logo-accent text-[#ff6b1a]">Care</span>
         </span>
 
         <span className="mt-1 text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">
@@ -364,9 +324,6 @@ function BrandLogo() {
   );
 }
 
-// ======================================================
-// NAVIGATION BAR
-// ======================================================
 
 function SiteNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -407,7 +364,7 @@ function SiteNavbar() {
         <div className="hidden items-center gap-4 lg:flex">
           <Link
             to="/login"
-            className="text-xs font-semibold text-white transition hover:text-[#ff6b1a]"
+            className="landing-login-link text-xs font-semibold text-white transition hover:text-[#ff6b1a]"
           >
             Login
           </Link>
@@ -468,10 +425,6 @@ function SiteNavbar() {
     </header>
   );
 }
-
-// ======================================================
-// HERO SECTION
-// ======================================================
 
 function HeroSection() {
   return (
@@ -552,10 +505,6 @@ function HeroSection() {
   );
 }
 
-// ======================================================
-// SERVICES SECTION
-// ======================================================
-
 function ServicesSection({ services }) {
   const navigate = useNavigate();
 
@@ -634,10 +583,6 @@ function ServicesSection({ services }) {
     </section>
   );
 }
-
-// ======================================================
-// ABOUT SECTION
-// ======================================================
 
 function AboutSection() {
   return (
@@ -718,10 +663,6 @@ function AboutSection() {
   );
 }
 
-// ======================================================
-// HOW IT WORKS
-// ======================================================
-
 function ProcessSection() {
   return (
     <section
@@ -765,40 +706,109 @@ function ProcessSection() {
   );
 }
 
-// ======================================================
-// STATISTICS
-// ======================================================
+function AnimatedStatItem({ value, suffix = '', label, description }) {
+  const itemRef = useRef(null);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    const element = itemRef.current;
+    if (!element) return undefined;
+
+    let animationFrame = 0;
+    let hasStarted = false;
+    let observer;
+
+    const startCounting = () => {
+      if (hasStarted) return;
+      hasStarted = true;
+
+      const reduceMotion = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+
+      if (reduceMotion) {
+        setCount(value);
+        return;
+      }
+
+      const duration = 1800;
+      const startTime = performance.now();
+
+      const animate = (currentTime) => {
+        const progress = Math.min((currentTime - startTime) / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 3);
+        const nextValue = value * easedProgress;
+
+        setCount(
+          Number.isInteger(value)
+            ? Math.round(nextValue)
+            : Math.round(nextValue * 10) / 10
+        );
+
+        if (progress < 1) {
+          animationFrame = window.requestAnimationFrame(animate);
+        } else {
+          setCount(value);
+        }
+      };
+
+      animationFrame = window.requestAnimationFrame(animate);
+    };
+
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            startCounting();
+            observer?.disconnect();
+          }
+        },
+        { threshold: 0.35 }
+      );
+
+      observer.observe(element);
+    } else {
+      startCounting();
+    }
+
+    return () => {
+      observer?.disconnect();
+      window.cancelAnimationFrame(animationFrame);
+    };
+  }, [value]);
+
+  const formattedCount = count.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+    maximumFractionDigits: Number.isInteger(value) ? 0 : 1,
+  });
+
+  return (
+    <div ref={itemRef} className="stat-item">
+      <div className="stat-value" aria-label={`${value}${suffix}`}>
+        <span>{formattedCount}</span>
+        {suffix && <span className="stat-suffix">{suffix}</span>}
+      </div>
+
+      <div className="stat-label">{label}</div>
+
+      <p className="stat-description">{description}</p>
+    </div>
+  );
+}
 
 function StatisticsSection() {
   return (
     <section className="stats-section py-12 sm:py-16">
       <div className="section-container">
         <div className="grid grid-cols-2 gap-5 lg:grid-cols-4 lg:gap-8">
-          {STATISTICS.map(
-            ({ value, suffix, label, description }) => (
-              <div className="stat-item" key={label}>
-                <div className="stat-value">
-                  {value}
-                  {suffix && <span>{suffix}</span>}
-                </div>
-
-                <div className="stat-label">{label}</div>
-
-                <p className="stat-description">
-                  {description}
-                </p>
-              </div>
-            ),
-          )}
+          {STATISTICS.map((statistic) => (
+            <AnimatedStatItem key={statistic.label} {...statistic} />
+          ))}
         </div>
       </div>
     </section>
   );
 }
-
-// ======================================================
-// CUSTOMER REVIEWS
-// ======================================================
 
 function ReviewsSection() {
   return (
@@ -816,9 +826,8 @@ function ReviewsSection() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {TESTIMONIALS.map((review) => (
             <article
-              className={`testimonial-card ${
-                review.featured ? 'border-[#ff6b1a]/40' : ''
-              }`}
+              className={`testimonial-card ${review.featured ? 'border-[#ff6b1a]/40' : ''
+                }`}
               key={review.name}
             >
               {review.featured && (
@@ -867,33 +876,27 @@ function ReviewsSection() {
   );
 }
 
-// ======================================================
-// BOOKING CALL TO ACTION
-// ======================================================
-
 function BookingCTA() {
   return (
     <section className="cta-section py-20 sm:py-24">
       <div
         className="cta-background"
-        style={{
-          backgroundImage: `url("${HERO_IMAGE}")`,
-        }}
+        style={{ backgroundImage: `url("${HERO_IMAGE}")` }}
         aria-hidden="true"
       />
 
       <div className="cta-overlay" aria-hidden="true" />
 
-      <div className="section-container text-center">
-        <span className="eyebrow">
+      <div className="section-container cta-content text-center">
+        <span className="eyebrow cta-eyebrow">
           Convenient Appointment Booking
         </span>
 
-        <h2 className="mx-auto mt-6 max-w-3xl text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+        <h2 className="cta-title mx-auto mt-6 max-w-3xl text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
           Ready to Take Care of Your Vehicle?
         </h2>
 
-        <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-300">
+        <p className="cta-description mx-auto mt-5 max-w-2xl text-sm leading-7">
           Explore our services and arrange an appointment that works
           for your schedule.
         </p>
@@ -908,10 +911,7 @@ function BookingCTA() {
             <ArrowRight size={16} />
           </Link>
 
-          <a
-            href="tel:+94745682963"
-            className="btn-secondary"
-          >
+          <a href="tel:+94745682963" className="btn-secondary">
             <Phone size={16} />
             Call +94 74 568 2963
           </a>
@@ -921,383 +921,6 @@ function BookingCTA() {
   );
 }
 
-// ======================================================
-// CONTACT SECTION
-// ======================================================
-
-function ContactSection() {
-  const [form, setForm] = useState({
-    fullName: '',
-    phone: '',
-    email: '',
-    vehicleModel: '',
-    desiredService: '',
-    message: '',
-  });
-
-  const [submitting, setSubmitting] = useState(false);
-
-  const [feedback, setFeedback] = useState({
-    type: '',
-    message: '',
-  });
-
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setForm((current) => ({
-      ...current,
-      [name]: value,
-    }));
-
-    if (feedback.message) {
-      setFeedback({
-        type: '',
-        message: '',
-      });
-    }
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    setSubmitting(true);
-
-    setFeedback({
-      type: '',
-      message: '',
-    });
-
-    try {
-      await axios.post(`${API_BASE_URL}/bookings/inquiry`, {
-        customerName: form.fullName,
-        phone: form.phone,
-        email: form.email,
-        vehicleModel: form.vehicleModel,
-        serviceName: form.desiredService,
-        message: form.message,
-      });
-
-      setFeedback({
-        type: 'success',
-        message:
-          'Your inquiry has been submitted successfully. Our team will contact you.',
-      });
-
-      setForm({
-        fullName: '',
-        phone: '',
-        email: '',
-        vehicleModel: '',
-        desiredService: '',
-        message: '',
-      });
-    } catch (error) {
-      setFeedback({
-        type: 'error',
-        message:
-          error.response?.data?.message ||
-          'We could not submit your inquiry. Please try again later.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <section
-      id="contact"
-      className="section-padding bg-[#f5f7fa]"
-    >
-      <div className="section-container">
-        <div className="grid items-start gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-12">
-          {/* Contact Information */}
-
-          <div>
-            <span className="eyebrow">
-              Get in Touch
-            </span>
-
-            <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-[#0b1f33] sm:text-4xl">
-              Visit Our Service Center
-            </h2>
-
-            <p className="mt-4 text-sm leading-7 text-slate-500">
-              Have questions about vehicle maintenance or need help
-              arranging an appointment? Contact our service team.
-            </p>
-
-            <div className="mt-7 space-y-4">
-              <div className="contact-info-card">
-                <div className="contact-icon">
-                  <MapPin size={20} />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0b1f33]">
-                    Service Center Address
-                  </h3>
-
-                  <p className="mt-2 text-xs leading-6 text-slate-500">
-                    453/A Main Street,
-                    <br />
-                    Colombo 5, Sri Lanka
-                  </p>
-                </div>
-              </div>
-
-              <div className="contact-info-card">
-                <div className="contact-icon">
-                  <Phone size={20} />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0b1f33]">
-                    Phone & WhatsApp
-                  </h3>
-
-                  <a
-                    href="tel:+94745682963"
-                    className="mt-2 block text-xs text-slate-500 hover:text-[#ff6b1a]"
-                  >
-                    +94 74 568 2963
-                  </a>
-                </div>
-              </div>
-
-              <div className="contact-info-card">
-                <div className="contact-icon">
-                  <Clock3 size={20} />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0b1f33]">
-                    Working Hours
-                  </h3>
-
-                  <p className="mt-2 text-xs leading-6 text-slate-500">
-                    Monday – Friday: 7:30 AM – 6:30 PM
-                    <br />
-                    Saturday: 8:00 AM – 4:00 PM
-                    <br />
-                    Sunday: Closed
-                  </p>
-                </div>
-              </div>
-
-              <div className="contact-info-card">
-                <div className="contact-icon">
-                  <Mail size={20} />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0b1f33]">
-                    Email Support
-                  </h3>
-
-                  <a
-                    href="mailto:service@autocare.example"
-                    className="mt-2 block break-all text-xs text-slate-500 hover:text-[#ff6b1a]"
-                  >
-                    service@autocare.example
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Contact Form */}
-
-          <form
-            className="contact-form"
-            onSubmit={handleSubmit}
-          >
-            <h3 className="text-xl font-extrabold text-[#0b1f33]">
-              Send Us an Inquiry
-            </h3>
-
-            <p className="mt-2 text-xs leading-6 text-slate-500">
-              Complete the form below and our service team will
-              respond to your inquiry.
-            </p>
-
-            {feedback.message && (
-              <div
-                role="status"
-                aria-live="polite"
-                className={`mt-5 rounded-lg border p-4 text-sm leading-6 ${
-                  feedback.type === 'success'
-                    ? 'border-green-200 bg-green-50 text-green-800'
-                    : 'border-red-200 bg-red-50 text-red-700'
-                }`}
-              >
-                {feedback.message}
-              </div>
-            )}
-
-            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div>
-                <label className="form-label" htmlFor="fullName">
-                  Full Name *
-                </label>
-
-                <input
-                  id="fullName"
-                  name="fullName"
-                  className="form-control"
-                  type="text"
-                  placeholder="John Doe"
-                  autoComplete="name"
-                  minLength={2}
-                  maxLength={100}
-                  value={form.fullName}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="form-label" htmlFor="phone">
-                  Phone Number *
-                </label>
-
-                <input
-                  id="phone"
-                  name="phone"
-                  className="form-control"
-                  type="tel"
-                  placeholder="+94 74 123 4567"
-                  autoComplete="tel"
-                  maxLength={25}
-                  value={form.phone}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="form-label" htmlFor="email">
-                  Email Address *
-                </label>
-
-                <input
-                  id="email"
-                  name="email"
-                  className="form-control"
-                  type="email"
-                  placeholder="john@example.com"
-                  autoComplete="email"
-                  maxLength={254}
-                  value={form.email}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div>
-                <label
-                  className="form-label"
-                  htmlFor="vehicleModel"
-                >
-                  Vehicle Make & Model *
-                </label>
-
-                <input
-                  id="vehicleModel"
-                  name="vehicleModel"
-                  className="form-control"
-                  type="text"
-                  placeholder="e.g. Toyota Prius"
-                  maxLength={100}
-                  value={form.vehicleModel}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label
-                  className="form-label"
-                  htmlFor="desiredService"
-                >
-                  Desired Service *
-                </label>
-
-                <select
-                  id="desiredService"
-                  name="desiredService"
-                  className="form-control"
-                  value={form.desiredService}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">
-                    Select a service
-                  </option>
-
-                  {DEFAULT_SERVICES.map((service) => (
-                    <option
-                      key={service.id}
-                      value={service.name}
-                    >
-                      {service.name}
-                    </option>
-                  ))}
-
-                  <option value="Other">
-                    Other / General Inquiry
-                  </option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label
-                  className="form-label"
-                  htmlFor="message"
-                >
-                  Describe Your Requirements *
-                </label>
-
-                <textarea
-                  id="message"
-                  name="message"
-                  className="form-control"
-                  placeholder="Describe your vehicle's maintenance requirements..."
-                  minLength={5}
-                  maxLength={2000}
-                  value={form.message}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary mt-6 w-full"
-            >
-              {submitting
-                ? 'Submitting Inquiry...'
-                : 'Submit Service Request'}
-
-              {!submitting && <Send size={15} />}
-            </button>
-
-            <p className="mt-4 text-center text-xs leading-5 text-slate-400">
-              By submitting this form, you agree that our service
-              team may contact you regarding your inquiry.
-            </p>
-          </form>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ======================================================
-// FOOTER
-// ======================================================
 
 function SiteFooter() {
   const currentYear = new Date().getFullYear();
@@ -1403,10 +1026,6 @@ function SiteFooter() {
   );
 }
 
-// ======================================================
-// MAIN LANDING PAGE
-// ======================================================
-
 export default function Landing() {
   const [services, setServices] = useState(DEFAULT_SERVICES);
 
@@ -1474,9 +1093,6 @@ export default function Landing() {
 
         setServices(normalizedServices);
       } catch (error) {
-        // Default services remain available when the API
-        // is unavailable or the public endpoint is not configured.
-
         if (import.meta.env.DEV) {
           console.info(
             'Using default service categories because the API is unavailable.',
@@ -1505,6 +1121,23 @@ export default function Landing() {
           animation: navDropIn .65s cubic-bezier(.2,.75,.25,1) both;
         }
         .landing-animated .site-navbar > div { min-height: 76px; }
+
+        /* Keep the logo and login readable even if App.css has global
+           rules for anchors or spans. */
+        .landing-animated .site-navbar .brand-logo-name,
+        .landing-animated .site-footer .brand-logo-name {
+          color: #ffffff !important;
+        }
+        .landing-animated .site-navbar .brand-logo-accent,
+        .landing-animated .site-footer .brand-logo-accent {
+          color: #ff6b1a !important;
+        }
+        .landing-animated .site-navbar .landing-login-link {
+          color: #ffffff !important;
+        }
+        .landing-animated .site-navbar .landing-login-link:hover {
+          color: #ff6b1a !important;
+        }
         .landing-animated .hero-section { padding-top: 76px; }
         .landing-animated .hero-background { animation: heroZoom 16s ease-in-out infinite alternate; }
         .landing-animated .hero-content > div > * { animation: fadeUp .8s cubic-bezier(.2,.7,.2,1) both; }
@@ -1532,7 +1165,67 @@ export default function Landing() {
           background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent);
           transition: transform .6s ease; pointer-events: none; }
         .landing-animated .btn-primary:hover::after { transform: translateX(240%) skewX(-18deg); }
-        .landing-animated .stats-section .stat-item { animation: fadeUp .8s ease both; }
+        .landing-animated .stats-section .stat-item {
+          animation: statReveal .8s cubic-bezier(.2,.7,.2,1) both;
+          transition: transform .3s ease, filter .3s ease;
+          will-change: transform, opacity;
+        }
+        .landing-animated .stats-section .stat-item:hover {
+          transform: translateY(-6px);
+          filter: brightness(1.08);
+        }
+        .landing-animated .stats-section .stat-value {
+          font-variant-numeric: tabular-nums;
+          letter-spacing: -.035em;
+        }
+        .landing-animated .stats-section .stat-suffix {
+          display: inline-block;
+          margin-left: 1px;
+          color: #ff6b1a !important;
+        }
+        .landing-animated .cta-section {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          background-color: #0b1f33;
+        }
+        .landing-animated .cta-section .cta-background {
+          position: absolute;
+          inset: 0;
+          z-index: -2;
+          background-position: center;
+          background-size: cover;
+          opacity: .35;
+        }
+        .landing-animated .cta-section .cta-overlay {
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          background: linear-gradient(115deg, rgba(5,19,33,.96), rgba(11,31,51,.88));
+        }
+        .landing-animated .cta-section .cta-content {
+          position: relative;
+          z-index: 1;
+        }
+        .landing-animated .cta-section .cta-title {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          opacity: 1 !important;
+        }
+        .landing-animated .cta-section .cta-description {
+          color: #dbe4ee !important;
+          -webkit-text-fill-color: #dbe4ee !important;
+          opacity: 1 !important;
+        }
+        .landing-animated .cta-section .cta-eyebrow {
+          color: #e85a0c !important;
+          background: #fff1e8 !important;
+        }
+        @keyframes statReveal {
+          from { opacity: 0; transform: translateY(28px) scale(.97); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
         .landing-animated .stats-section .stat-item:nth-child(2) { animation-delay: .1s; }
         .landing-animated .stats-section .stat-item:nth-child(3) { animation-delay: .2s; }
         .landing-animated .stats-section .stat-item:nth-child(4) { animation-delay: .3s; }
@@ -1569,8 +1262,6 @@ export default function Landing() {
         <ReviewsSection />
 
         <BookingCTA />
-
-        <ContactSection />
       </main>
 
       <SiteFooter />

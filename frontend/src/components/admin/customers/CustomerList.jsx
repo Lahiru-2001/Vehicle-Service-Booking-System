@@ -40,7 +40,7 @@ export default function CustomerList({
   return (
     <div className="flex h-full min-h-[650px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
 
-      {/* TABLE HEADER */}
+
       <div className="grid grid-cols-[32px_minmax(0,2fr)_minmax(90px,1fr)_minmax(100px,1.1fr)] items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-4 text-[10px] font-extrabold uppercase tracking-wide text-slate-500 sm:px-4">
         <label className="flex items-center justify-center">
           <input
@@ -86,11 +86,10 @@ export default function CustomerList({
               <div
                 key={customer.id}
                 onClick={() => onSelect(customer)}
-                className={`grid min-h-[119px] cursor-pointer grid-cols-[32px_minmax(0,2fr)_minmax(90px,1fr)_minmax(100px,1.1fr)] items-center gap-2 border-l-2 px-3 py-4 transition sm:px-4 ${
-                  active
-                    ? "border-l-orange-500 bg-blue-50/50"
-                    : "border-l-transparent hover:bg-slate-50"
-                }`}
+                className={`grid min-h-[119px] cursor-pointer grid-cols-[32px_minmax(0,2fr)_minmax(90px,1fr)_minmax(100px,1.1fr)] items-center gap-2 border-l-2 px-3 py-4 transition sm:px-4 ${active
+                  ? "border-l-orange-500 bg-blue-50/50"
+                  : "border-l-transparent hover:bg-slate-50"
+                  }`}
               >
                 {/* SELECT */}
                 <div className="flex justify-center">
@@ -106,13 +105,12 @@ export default function CustomerList({
                 {/* CUSTOMER DETAILS */}
                 <div className="flex min-w-0 items-center gap-2">
                   <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
-                      active
-                        ? "border-2 border-orange-500 bg-[#10243b] text-white"
-                        : isEnterprise
-                          ? "bg-indigo-100 text-indigo-700"
-                          : "bg-amber-100 text-amber-800"
-                    }`}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${active
+                      ? "border-2 border-orange-500 bg-[#10243b] text-white"
+                      : isEnterprise
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-amber-100 text-amber-800"
+                      }`}
                   >
                     {isEnterprise ? (
                       <Truck size={17} />
@@ -164,9 +162,8 @@ export default function CustomerList({
                 {/* LOYALTY */}
                 <div className="min-w-0">
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-bold ${
-                      tierStyles[customer.tier] || tierStyles.Standard
-                    }`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-bold ${tierStyles[customer.tier] || tierStyles.Standard
+                      }`}
                   >
                     {customer.tier === "Platinum" && "♜"}
                     {customer.tier === "Enterprise" && "Enterprise"}
@@ -224,11 +221,10 @@ export default function CustomerList({
                 <button
                   key={number}
                   onClick={() => onPageChange(number)}
-                  className={`rounded-md border px-2.5 py-1.5 text-[10px] ${
-                    page === number
-                      ? "border-orange-500 bg-orange-500 text-white"
-                      : "border-slate-200 bg-white text-slate-600"
-                  }`}
+                  className={`rounded-md border px-2.5 py-1.5 text-[10px] ${page === number
+                    ? "border-orange-500 bg-orange-500 text-white"
+                    : "border-slate-200 bg-white text-slate-600"
+                    }`}
                 >
                   {number}
                 </button>

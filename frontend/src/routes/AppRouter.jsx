@@ -1,5 +1,4 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-
 // Public pages
 import Landing from "../pages/Public/Landing.jsx";
 
@@ -20,7 +19,6 @@ import AdminDashboard from "../pages/admin/Dashboard.jsx";
 import AdminBookings from "../pages/admin/Bookings.jsx";
 import ServiceCategories from "../pages/admin/ServiceCategories.jsx";
 import AdminCustomers from "../pages/admin/Customers.jsx";
-// import AdminSettings from "../pages/admin/Settings.jsx";
 
 export default function AppRouter() {
   return (
@@ -39,7 +37,7 @@ export default function AppRouter() {
         <Route path="dashboard" element={<CustomerDashboard />} />
         <Route path="book-service" element={<BookService />} />
         <Route path="bookings" element={<MyBookings />} />
-         <Route path="profile" element={<MyProfile />} />
+        <Route path="profile" element={<MyProfile />} />
       </Route>
 
       {/* Admin routes */}
@@ -49,7 +47,6 @@ export default function AppRouter() {
         <Route path="bookings" element={<AdminBookings />} />
         <Route path="service-categories" element={<ServiceCategories />} />
         <Route path="customers" element={<AdminCustomers />} />
-         {/*<Route path="settings" element={<AdminSettings />} /> */}
       </Route>
 
       {/* Redirect unknown routes */}

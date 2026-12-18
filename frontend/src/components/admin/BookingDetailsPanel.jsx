@@ -75,11 +75,10 @@ export default function BookingDetailsPanel({
               Booking Details
             </h2>
 
-            <span className={`rounded-full px-2 py-1 text-[8px] font-bold ${
-              isPending
-                ? "bg-orange-50 text-orange-600"
-                : "bg-blue-50 text-blue-600"
-            }`}>
+            <span className={`rounded-full px-2 py-1 text-[8px] font-bold ${isPending
+              ? "bg-orange-50 text-orange-600"
+              : "bg-blue-50 text-blue-600"
+              }`}>
               {booking.status}
             </span>
           </div>
